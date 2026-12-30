@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>BAADAA RECORDS</title>
+<link rel="icon" href="assets/logo.png">
+<style>
+  :root {
+    --green: #16E843;
+    --ink: #111111;
+    --grey: #888888;
+    --light: #f5f5f4;
+    --font: "Helvetica Neue", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: #ffffff; color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh; overflow-x: hidden; }
+  a { color: inherit; text-decoration: none; }
+  button { font-family: inherit; background: none; border: none; color: inherit; cursor: pointer; }
+  img { -webkit-user-drag: none; user-select: none; }
+
+  /* Header */
+  .site-header {
+    position: relative; z-index: 50;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 26px 38px 10px 38px;
+  }
+  .brand { display: inline-flex; align-items: center; width: 112px; }
+  .brand img { width: 100%; height: auto; display: block; transition: transform .3s ease; }
+  .brand:hover img { transform: rotate(-2deg) scale(1.03); }
+  .nav { display: flex; align-items: center; gap: 30px; }
+  .nav a {
+    font-size: 13.5px; font-weight: 400; letter-spacing: 0.01em; color: var(--ink);
+    position: relative; padding: 6px 0; transition: opacity .2s ease;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .nav a:hover { opacity: .5; }
+  .nav a.active { font-weight: 500; }
+  .nav a.active::after {
+    content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); display: inline-block;
+  }
+
+  /* Views */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* Home */
+  .home-stage {
+    position: relative;
+    min-height: calc(100vh - 92px);
+    display: flex; flex-direction: column; justify-content: center;
+    padding-bottom: 36px;
+  }
+  #view-home .home-stage { padding-top: 44px; }
+  .home-meta-top {
+    position: absolute; top: 18px; left: 38px;
+    font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--grey);
+  }
+  .home-foot {
+    position: absolute; bottom: 20px; left: 38px; right: 38px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10.5px; letter-spacing: .1em; color: #999; text-transform: uppercase;
+    pointer-events: none;
+  }
+  .home-foot .num { font-variant-numeric: tabular-nums; color: #555; }
+
+  /* CoverFlow */
+  .cf-flow { width: 100%; display: flex; flex-direction: column; align-items: center; }
+  .cf-scene {
+    width: 100%; position: relative; overflow: hidden;
+    perspective: 1600px; -webkit-perspective: 1600px;
+  }
+  .cf-stage {
+    position: relative; width: 100%; height: 100%;
+    transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+    touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none;
+  }
+  .cf-stage.dragging { cursor: grabbing; }
+  .cf-card {
+    position: absolute; left: 50%; top: 50%;
+    transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+    will-change: transform, opacity;
+  }
+  .cf-art {
+    width: 100%; height: 100%; position: relative; background: #f3f3f3; overflow: hidden;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.05);
+  }
+  .cf-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cf-card.is-center .cf-art { cursor: pointer; }
+  .cf-play-badge {
+    position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+    border-radius: 50%; background: rgba(255,255,255,0.92); display: flex; align-items: center; justify-content: center;
+    opacity: 0; transform: scale(.85); transition: opacity .25s ease, transform .25s ease;
+    pointer-events: none;
+  }
+  .cf-card.is-center:hover .cf-play-badge { opacity: 1; transform: scale(1); }
+  .cf-play-badge svg { margin-left: 3px; }
+
+  .cf-mirror {
+    position: absolute; left: 0; top: calc(100% + 12px); width: 100%; height: 100%;
+    overflow: hidden; pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.32) 0%, rgba(0,0,0,.10) 24%, rgba(0,0,0,0) 48%);
+    mask-image: linear-gradient(to bottom, rgba(0,0,0,.32) 0%, rgba(0,0,0,.10) 24%, rgba(0,0,0,0) 48%);
+  }
+  .cf-mirror img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scaleY(-1); }
+
+  .cf-caption { text-align: center; margin-top: 4px; padding: 0 20px; min-height: 118px; }
+  .cf-title { font-size: 19px; font-weight: 500; letter-spacing: -0.015em; line-height: 1.25; }
+  .cf-sub { font-size: 13px; color: #666; margin-top: 6px; }
+  .cf-tag { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: #999; margin-top: 8px; }
+  .cf-actions { margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 20px; }
+  .cf-btn {
+    font-size: 12px; color: var(--ink); padding: 5px 0; letter-spacing: .02em;
+    border-bottom: 1px solid transparent; transition: border-color .2s, color .2s;
+  }
+  .cf-btn:hover { border-bottom-color: var(--green); }
+  .cf-btn.primary::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--green); margin-right: 7px; vertical-align: 1px; }
+  .cf-arrow { font-size: 16px; color: #bbb; padding: 4px 8px; transition: color .2s; }
+  .cf-arrow:hover { color: var(--ink); }
+
+  .quick-index {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px;
+    margin-top: 8px; padding: 0 24px;
+  }
+  .quick-index button {
+    font-size: 12px; color: #999; padding: 4px 0; transition: color .2s;
+  }
+  .quick-index button:hover { color: var(--ink); }
+  .quick-index button.current { color: var(--ink); box-shadow: 0 1.5px 0 var(--green); }
+
+  /* Subpage shared */
+  .page-wrap { max-width: 1240px; margin: 0 auto; padding: 40px 38px 80px; }
+  .page-kicker { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--grey); margin-bottom: 28px; }
+
+  /* Objects */
+  .obj-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 52px 26px; }
+  .obj-card { cursor: pointer; text-align: left; display: block; width: 100%; }
+  .obj-visual {
+    aspect-ratio: 1/1; background: #fafafa; display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden; padding: 12%;
+  }
+  .obj-visual-inner { width: 100%; height: 100%; transition: transform .45s cubic-bezier(.2,.8,.2,1); display:flex; align-items:center; justify-content:center; position:relative; }
+  .obj-card:hover .obj-visual-inner { transform: scale(1.045); }
+  .obj-name { font-size: 13.5px; font-weight: 500; margin-top: 14px; }
+  .obj-meta { font-size: 11.5px; color: #888; margin-top: 4px; display: flex; justify-content: space-between; gap: 8px; }
+  .soldout { color: #bbb; }
+
+  /* CSS mockups */
+  .cd-case { width: 82%; aspect-ratio: 1/1; background: #fff; position: relative; box-shadow: 4px 6px 18px rgba(0,0,0,.10), inset 0 0 0 2px rgba(210,210,210,.5); padding: 5%; }
+  .cd-case::before { content:""; position:absolute; left: 2.2%; top: 4%; bottom: 4%; width: 1.5%; background: rgba(0,0,0,.06); }
+  .cd-case img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .vinyl-wrap { width: 100%; height: 100%; position: relative; display: flex; align-items: center; }
+  .vinyl-disc { position: absolute; right: -2%; top: 4%; width: 92%; aspect-ratio: 1/1; border-radius: 50%; background: repeating-radial-gradient(circle at center, #111 0px, #1a1a1a 1px, #0c0c0c 2px, #161616 4px); box-shadow: 4px 8px 20px rgba(0,0,0,.16); display:flex; align-items:center; justify-content:center; }
+  .vinyl-label { width: 34%; height: 34%; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 8px; font-weight: 700; color: #fff; letter-spacing: .04em; border: 4px solid #fff; }
+  .vinyl-sleeve { position: relative; z-index: 2; width: 82%; aspect-ratio: 1/1; background: #fff; box-shadow: 2px 6px 16px rgba(0,0,0,.12); }
+  .vinyl-sleeve img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tape { width: 92%; aspect-ratio: 1.58/1; background: #f7f7f5; border: 1px solid #ddd; border-radius: 6px; position: relative; box-shadow: 0 10px 22px rgba(0,0,0,.08); padding: 7% 7% 12%; }
+  .tape-label { width: 100%; height: 62%; background: #fff; position: relative; overflow: hidden; border-radius: 3px 3px 0 0; }
+  .tape-label img { width: 100%; height: 100%; object-fit: cover; object-position: center 32%; opacity: .92; }
+  .tape-window { position: absolute; left: 26%; right: 26%; bottom: 17%; height: 21%; background: #1b1b1b; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; padding: 0 10%; }
+  .tape-reel { width: 24%; aspect-ratio: 1/1; background: radial-gradient(circle, #eee 0 25%, #555 27% 42%, #ddd 44%); border-radius: 50%; }
+  .poster-img { max-height: 100%; max-width: 100%; object-fit: contain; box-shadow: 0 14px 30px rgba(0,0,0,.10); }
+  .sticker-bg { width: 88%; height: 88%; background: #fff; box-shadow: 0 8px 20px rgba(0,0,0,.06); border-radius: 10px; display:flex; align-items:center; justify-content:center; padding: 12%; }
+  .sticker-bg img { width: 100%; }
+
+  /* Bio */
+  .bio-wrap { max-width: 860px; margin: 0 auto; padding: 56px 38px 100px; }
+  .bio-logo { width: 190px; margin-bottom: 38px; }
+  .bio-lead { font-size: 25px; line-height: 1.42; letter-spacing: -0.02em; font-weight: 400; max-width: 720px; }
+  .bio-cn { font-size: 14px; color: #666; margin-top: 18px; line-height: 1.8; }
+  .bio-block { margin-top: 64px; }
+  .bio-label { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #999; margin-bottom: 20px; }
+  .roster-list { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  .roster-link { font-size: 22px; letter-spacing: -0.015em; font-weight: 400; transition: opacity .2s; display:inline-flex; align-items: baseline; gap: 12px; }
+  .roster-link span { font-size: 12px; color: #999; letter-spacing: 0; }
+  .roster-link:hover { opacity: .45; }
+  .link-rows { display: flex; flex-wrap: wrap; gap: 12px 34px; }
+  .link-rows a, .link-rows span { font-size: 14px; color: #333; }
+  .link-rows a:hover { color: #000; text-decoration: underline; text-decoration-color: var(--green); text-underline-offset: 4px; }
+  .bio-copyright { margin-top: 90px; font-size: 11px; color: #aaa; letter-spacing: .08em; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(255,255,255,0.88);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    display: none; align-items: flex-start; justify-content: center; padding: 24px;
+    overflow-y: auto;
+  }
+  .modal-backdrop.open { display: flex; }
+  .sheet {
+    background: #fff; width: 100%; max-width: 960px; position: relative;
+    padding: 44px; border: 1px solid #efefef; box-shadow: 0 30px 90px rgba(0,0,0,.07);
+    margin: auto; animation: sheetIn .32s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes sheetIn { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: none; } }
+  .sheet-close { position: absolute; right: 18px; top: 14px; font-size: 28px; font-weight: 300; color: #999; line-height: 1; padding: 6px 10px; z-index: 2; }
+  .sheet-close:hover { color: #111; }
+  .sheet-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 42px; align-items: start; }
+  .sheet-cover { width: 100%; aspect-ratio: 1/1; object-fit: cover; display: block; background: #f5f5f5; }
+  .sheet-kicker { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #888; }
+  .sheet-title { font-size: 28px; font-weight: 500; letter-spacing: -0.025em; margin-top: 10px; line-height: 1.15; }
+  .sheet-artist { font-size: 14px; color: #555; margin-top: 8px; }
+  .sheet-artist button:hover { color: #000; box-shadow: 0 1px 0 var(--green); }
+  .tracklist { list-style: none; margin-top: 26px; }
+  .tracklist li { display: flex; justify-content: space-between; gap: 14px; font-size: 13px; padding: 6.5px 0; line-height: 1.35; }
+  .tracklist .t-num { color: #aaa; display: inline-block; width: 24px; font-variant-numeric: tabular-nums; font-size: 11.5px; }
+  .tracklist .t-name { flex: 1; }
+  .tracklist .t-credit { color: #888; font-size: 11.5px; text-align: right; }
+  .sheet-actions { display: flex; gap: 22px; align-items: center; margin-top: 28px; flex-wrap: wrap; }
+  .link-btn { font-size: 12.5px; border-bottom: 1px solid var(--ink); padding-bottom: 3px; }
+  .link-btn:hover { border-bottom-color: var(--green); }
+  .bio-text { font-size: 14px; line-height: 1.8; color: #444; margin-top: 20px; }
+  .release-mini { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 8px; background: #fafafa; text-align: left; width: 100%; transition: background .2s; }
+  .release-mini:hover { background: #f1f1ef; }
+  .release-mini img { width: 52px; height: 52px; object-fit: cover; display: block; }
+  .release-mini .r-title { font-size: 13px; font-weight: 500; }
+  .release-mini .r-sub { font-size: 11px; color: #888; margin-top: 3px; }
+
+  .video-sheet { max-width: 1040px; padding: 34px; }
+  .video-frame { width: 100%; aspect-ratio: 16/9; background: #0b0b0b; margin-top: 16px; }
+  .video-frame video { width: 100%; height: 100%; display: block; background: #000; }
+  .video-info { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; gap: 12px; flex-wrap: wrap; }
+
+
+  /* View Switcher */
+  .home-switch-bar {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px; z-index: 20;
+    font-size: 12px; color: #999;
+  }
+  .home-switch-bar button { font-size: 12px; color: #999; padding: 4px 2px; transition: color .2s; }
+  .home-switch-bar button:hover { color: #111; }
+  .home-switch-bar button.on { color: #111; font-weight: 500; }
+  .home-switch-bar button.on::after { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--green); margin-left: 6px; vertical-align: 2px; }
+  .home-switch-bar .sep { color: #ddd; font-size: 11px; }
+
+  /* 3D Acrylic Jewel Case (preserve-3d cuboid) */
+  .cd3d {
+    position: relative; width: var(--cdw); height: var(--cdh);
+    transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+  }
+  .cd-face {
+    position: absolute; left: 50%; top: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  }
+  .cd-front {
+    width: var(--cdw); height: var(--cdh);
+    margin-left: calc(var(--cdw) / -2); margin-top: calc(var(--cdh) / -2);
+    transform: translateZ(calc(var(--cdd) / 2));
+    background: linear-gradient(135deg, #f3f5f8 0%, #d9dfe8 100%);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.2), inset 0 0 0 1.5px rgba(255,255,255,0.95), inset 0 0 0 3px rgba(255,255,255,0.45), inset 0 0 0 4px rgba(160,168,180,0.28);
+    border-top: 1.5px solid rgba(255,255,255,0.98);
+  }
+  .cd-back {
+    width: var(--cdw); height: var(--cdh);
+    margin-left: calc(var(--cdw) / -2); margin-top: calc(var(--cdh) / -2);
+    transform: translateZ(calc(var(--cdd) / -2));
+    background: #e3e5e9; box-shadow: 0 0 0 1px rgba(0,0,0,0.14);
+  }
+  .cd-left {
+    width: var(--cdd); height: var(--cdh);
+    margin-left: calc(var(--cdd) / -2); margin-top: calc(var(--cdh) / -2);
+    transform: translateX(calc(var(--cdw) / -2)) rotateY(-90deg);
+    background: linear-gradient(90deg, #9aa4b3 0%, #dfe5ee 18%, #f4f6f9 30%, #f4f6f9 70%, #d6dde7 82%, #939ead 100%);
+    box-shadow: inset 1px 0 0 rgba(0,0,0,0.12), inset -1px 0 0 rgba(0,0,0,0.1);
+  }
+  .cd-right {
+    width: var(--cdd); height: var(--cdh);
+    margin-left: calc(var(--cdd) / -2); margin-top: calc(var(--cdh) / -2);
+    transform: translateX(calc(var(--cdw) / 2)) rotateY(90deg);
+    background:
+      linear-gradient(90deg, rgba(150,160,176,0.45) 0%, rgba(238,241,246,0.9) 28%, rgba(196,204,216,0.62) 62%, rgba(138,148,164,0.48) 100%),
+      repeating-linear-gradient(180deg, rgba(95,105,120,0.22) 0px, rgba(95,105,120,0.22) 1px, rgba(255,255,255,0.5) 1px, rgba(255,255,255,0.5) 6px);
+    box-shadow: inset 0 0 0 1px rgba(70,78,92,0.32), inset 0 0 0 2.5px rgba(255,255,255,0.5);
+  }
+  .cd-top {
+    width: var(--cdw); height: var(--cdd);
+    margin-left: calc(var(--cdw) / -2); margin-top: calc(var(--cdd) / -2);
+    transform: translateY(calc(var(--cdh) / -2)) rotateX(90deg);
+    background:
+      linear-gradient(180deg, rgba(245,247,250,0.95) 0%, rgba(188,196,208,0.62) 50%, rgba(236,239,244,0.9) 100%),
+      repeating-linear-gradient(90deg, rgba(90,98,112,0.18) 0px, rgba(90,98,112,0.18) 1px, transparent 1px, transparent 5px);
+    box-shadow: 0 0 0 1px rgba(80,88,100,0.28);
+  }
+  .cd-bottom {
+    width: var(--cdw); height: var(--cdd);
+    margin-left: calc(var(--cdw) / -2); margin-top: calc(var(--cdd) / -2);
+    transform: translateY(calc(var(--cdh) / 2)) rotateX(-90deg);
+    background: #e2e4e9; box-shadow: 0 0 0 1px rgba(0,0,0,0.12);
+  }
+  /* Acrylic front booklet + hinge ribs + gloss */
+  .cd-hinge {
+    position: absolute; left: 1.4%; top: 3%; bottom: 3%; width: 3.2%;
+    background: repeating-linear-gradient(90deg, rgba(160,165,175,.35) 0px, rgba(255,255,255,.7) 1px, rgba(240,242,246,.9) 2px);
+    border-radius: 1px;
+  }
+  .cd-booklet {
+    position: absolute; left: 5.6%; top: 3.4%; width: 90.6%; height: 93.2%;
+    background: #fff; box-shadow: -1px 0 2px rgba(0,0,0,0.14), 0 0 0 1px rgba(0,0,0,0.08);
+    overflow: hidden;
+  }
+  .cd-booklet img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cd-glare {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(122deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.10) 22%, rgba(255,255,255,0) 36%, rgba(255,255,255,0) 68%, rgba(255,255,255,0.16) 100%);
+    box-shadow: inset 2px 2px 2px rgba(255,255,255,0.85), inset -2px -2px 2px rgba(150,155,165,0.18);
+  }
+  .cd-rim-top, .cd-rim-bot {
+    position: absolute; left: 0; right: 0; height: 2.2%; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0.08));
+  }
+  .cd-rim-top { top: 0; }
+  .cd-rim-bot { bottom: 0; transform: scaleY(-1); }
+
+  /* Spine paper label inside left acrylic wall */
+  .cd-spine-paper {
+    position: absolute; left: 16%; right: 16%; top: 2.4%; bottom: 2.4%;
+    background: linear-gradient(90deg, #fafaf7, #efeee8 55%, #f8f8f4);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.09);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .cd-spine-paper span {
+    writing-mode: vertical-rl; transform: rotate(180deg);
+    font-size: 7.5px; letter-spacing: 0.05em; color: #222; white-space: nowrap; font-weight: 600;
+    max-height: 96%; overflow: hidden;
+  }
+  .cd-spine-paper::after { content:""; position:absolute; bottom: 7px; left: 25%; right: 25%; height: 3px; background: #222; opacity: .75; }
+
+  /* 3D overrides inside Home CoverFlow */
+  .cf-flow.is-3d .cf-art { background: transparent; box-shadow: none; overflow: visible; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; display: flex; align-items: center; justify-content: center; }
+  .cd-cf-wrap { transform: rotateY(0deg); transform-style: preserve-3d; -webkit-transform-style: preserve-3d; }
+
+
+
+  /* Nintendo DS 3D Game Card */
+  .nds3d {
+    position: relative; width: var(--nw); height: var(--nh);
+    transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+  }
+  .nds-face {
+    position: absolute; left: 50%; top: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  }
+  .nds-front {
+    width: var(--nw); height: var(--nh);
+    margin-left: calc(var(--nw) / -2); margin-top: calc(var(--nh) / -2);
+    transform: translateZ(calc(var(--nd) / 2));
+    background: linear-gradient(160deg, var(--shell-light) -15%, var(--shell) 35%, var(--shell) 80%, var(--shell-dark) 125%);
+    /* Right-edge iconic DS notch + chamfered corners */
+    clip-path: polygon(2.8% 0%, 97.2% 0%, 100% 2.5%, 100% 56%, 95% 57%, 95% 64%, 100% 65%, 100% 97.5%, 97.2% 100%, 2.8% 100%, 0% 97.5%, 0% 2.5%);
+    box-shadow:
+      inset 0 2px 2px rgba(255,255,255,0.35),
+      inset 2px 0 2px rgba(255,255,255,0.18),
+      inset -2px 0 3px rgba(0,0,0,0.16);
+  }
+  /* crisp thin outer rim via outline-like inner frame */
+  .nds-rim {
+    position: absolute; inset: 0; pointer-events: none;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.24), inset 2.5px 2.5px 2px rgba(255,255,255,0.22), inset -2.5px -2.5px 3px rgba(0,0,0,0.14);
+  }
+  .nds-back {
+    width: var(--nw); height: var(--nh);
+    margin-left: calc(var(--nw) / -2); margin-top: calc(var(--nh) / -2);
+    transform: translateZ(calc(var(--nd) / -2));
+    background: linear-gradient(165deg, var(--shell) 0%, var(--shell-dark) 100%);
+    clip-path: polygon(2.8% 0%, 97.2% 0%, 100% 2.5%, 100% 56%, 95% 57%, 95% 64%, 100% 65%, 100% 97.5%, 97.2% 100%, 2.8% 100%, 0% 97.5%, 0% 2.5%);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.25);
+  }
+  .nds-left {
+    width: var(--nd); height: var(--nh);
+    margin-left: calc(var(--nd) / -2); margin-top: calc(var(--nh) / -2);
+    transform: translateX(calc(var(--nw) / -2)) rotateY(-90deg);
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--shell-dark) 0%, var(--shell) 55%, var(--shell-light) 100%);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.24);
+  }
+  .nds-left::after {
+    content: ""; position: absolute; left: 46%; top: 4%; bottom: 4%; width: 1.5px;
+    background: rgba(0,0,0,0.26); box-shadow: 1px 0 0 rgba(255,255,255,0.2);
+  }
+  .nds-right {
+    width: var(--nd); height: var(--nh);
+    margin-left: calc(var(--nd) / -2); margin-top: calc(var(--nh) / -2);
+    transform: translateX(calc(var(--nw) / 2)) rotateY(90deg);
+    background: linear-gradient(90deg, var(--shell) 0%, var(--shell-dark) 100%);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.22);
+  }
+  .nds-top {
+    width: var(--nw); height: var(--nd);
+    margin-left: calc(var(--nw) / -2); margin-top: calc(var(--nd) / -2);
+    transform: translateY(calc(var(--nh) / -2)) rotateX(90deg);
+    background: linear-gradient(180deg, var(--shell-light) 0%, var(--shell) 60%, var(--shell-dark) 100%);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.2);
+  }
+  .nds-bottom {
+    width: var(--nw); height: var(--nd);
+    margin-left: calc(var(--nw) / -2); margin-top: calc(var(--nd) / -2);
+    transform: translateY(calc(var(--nh) / 2)) rotateX(-90deg);
+    background: var(--shell-dark); box-shadow: 0 0 0 1px rgba(0,0,0,0.22);
+  }
+
+  /* Recessed sticker frame */
+  .nds-label-well {
+    position: absolute; left: 8.5%; right: 8.5%; top: 7.5%; bottom: 9.5%;
+    border-radius: 4px; background: rgba(0,0,0,0.32);
+    box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.38), 0 1px 0 rgba(255,255,255,0.22);
+    padding: 1.8px;
+  }
+  .nds-label {
+    width: 100%; height: 100%; border-radius: 2.5px; background: #fbfbf9;
+    overflow: hidden; position: relative; display: flex; flex-direction: column;
+  }
+  .nds-banner {
+    height: 15%; flex-shrink: 0; background: #141414; color: #fff;
+    display: flex; align-items: center; justify-content: center; gap: 3px;
+    font-weight: 700; letter-spacing: 0.02em;
+  }
+  .nds-banner .baadaa-b { font-size: 6.5px; font-weight: 700; letter-spacing: 0.13em; }
+  .nds-banner .nt { font-size: 6.5px; font-weight: 600; letter-spacing: 0.08em; }
+  .nds-banner .ds { display: inline-flex; align-items: center; gap: 2px; font-weight: 900; font-size: 10px; letter-spacing: -0.05em; }
+  .nds-banner .ds i {
+    width: 5px; height: 5px; background: #141414; box-shadow: 0 0 0 1.4px #fff; display: inline-block; border-radius: 1px;
+  }
+  .nds-art-wrap { flex: 1; position: relative; overflow: hidden; background: #222; }
+  .nds-art-bg { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(12px) brightness(0.85); }
+  .nds-art-fg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .nds-model-no {
+    position: absolute; left: 0; right: 0; bottom: 1.8%; text-align: center;
+    font-size: 6px; font-weight: 700; letter-spacing: 0.14em; color: var(--emboss);
+    text-shadow: 0 1px 0 rgba(255,255,255,0.24); opacity: 0.85;
+  }
+
+  /* GBA-style 3D Cartridge */
+  .gba3d {
+    position: relative; width: var(--gw); height: var(--gh);
+    transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+  }
+  .gba-face {
+    position: absolute; left: 50%; top: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  }
+  .gba-front {
+    width: var(--gw); height: var(--gh);
+    margin-left: calc(var(--gw) / -2); margin-top: calc(var(--gh) / -2);
+    transform: translateZ(calc(var(--gd) / 2));
+    border-radius: 10px 10px 6px 6px;
+    background: linear-gradient(165deg, var(--shell-light) -20%, var(--shell) 38%, var(--shell) 78%, var(--shell-dark) 125%);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255,255,255,0.38),
+      inset 1.5px 0 2px rgba(255,255,255,0.22),
+      inset -2px 0 3px rgba(0,0,0,0.14),
+      inset 0 -2px 3px rgba(0,0,0,0.18),
+      0 0 0 1px rgba(0,0,0,0.22);
+    overflow: hidden;
+  }
+  .gba-back {
+    width: var(--gw); height: var(--gh);
+    margin-left: calc(var(--gw) / -2); margin-top: calc(var(--gh) / -2);
+    transform: translateZ(calc(var(--gd) / -2));
+    border-radius: 10px 10px 6px 6px;
+    background: linear-gradient(165deg, var(--shell) 0%, var(--shell-dark) 110%);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.2);
+  }
+  .gba-left {
+    width: var(--gd); height: var(--gh);
+    margin-left: calc(var(--gd) / -2); margin-top: calc(var(--gh) / -2);
+    transform: translateX(calc(var(--gw) / -2)) rotateY(-90deg);
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--shell-dark) 0%, var(--shell) 45%, var(--shell-light) 100%);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.22);
+  }
+  /* mid-shell seam line where front & back halves snap together */
+  .gba-left::after, .gba-right::after {
+    content: ""; position: absolute; left: 48%; top: 3%; bottom: 3%; width: 1.5px;
+    background: rgba(0,0,0,0.28); box-shadow: 1px 0 0 rgba(255,255,255,0.22);
+  }
+  .gba-right {
+    width: var(--gd); height: var(--gh);
+    margin-left: calc(var(--gd) / -2); margin-top: calc(var(--gh) / -2);
+    transform: translateX(calc(var(--gw) / 2)) rotateY(90deg);
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--shell-light) 0%, var(--shell) 55%, var(--shell-dark) 100%);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.22);
+  }
+  .gba-top {
+    width: var(--gw); height: var(--gd);
+    margin-left: calc(var(--gw) / -2); margin-top: calc(var(--gd) / -2);
+    transform: translateY(calc(var(--gh) / -2)) rotateX(90deg);
+    border-radius: 6px;
+    background: linear-gradient(180deg, var(--shell-light) 0%, var(--shell) 65%, var(--shell-dark) 100%);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.18);
+  }
+  .gba-bottom {
+    width: var(--gw); height: var(--gd);
+    margin-left: calc(var(--gw) / -2); margin-top: calc(var(--gd) / -2);
+    transform: translateY(calc(var(--gh) / 2)) rotateX(-90deg);
+    border-radius: 4px; background: var(--shell-dark);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.2);
+  }
+
+  /* Top shoulder step notches (left & right) on front face */
+  .gba-notch-l, .gba-notch-r {
+    position: absolute; top: 8.5%; width: 3.4%; height: 8%; background: rgba(0,0,0,0.16);
+    box-shadow: inset 1px 1px 2px rgba(0,0,0,0.28), 1px 0 1px rgba(255,255,255,0.2);
+  }
+  .gba-notch-l { left: 0; border-radius: 0 3px 3px 0; }
+  .gba-notch-r { right: 0; border-radius: 3px 0 0 3px; }
+
+  /* Curved thumb-grip recess + embossed GAME BOY ADVANCE */
+  .gba-grip {
+    position: absolute; left: 4.2%; right: 4.2%; top: 0; height: 17%;
+    border-radius: 0 0 50% 50% / 0 0 95% 95%;
+    background: linear-gradient(180deg, var(--shell-dark) -30%, var(--shell) 55%, var(--shell-light) 140%);
+    box-shadow: inset 0 -2px 2px rgba(0,0,0,0.16), inset 0 2px 3px rgba(255,255,255,0.22), 0 2px 3px rgba(255,255,255,0.22);
+  }
+  .gba-grip span {
+    position: absolute; left: 0; right: 0; bottom: 16%; text-align: center;
+    font-size: 7.5px; font-weight: 800; letter-spacing: 0.1em; color: var(--emboss);
+    text-shadow: 0 1px 0 rgba(255,255,255,0.26); opacity: 0.88;
+  }
+
+  /* Recessed sticker well + white GBA label with album cover */
+  .gba-well {
+    position: absolute; left: 10.5%; right: 10.5%; top: 23%; bottom: 11.5%;
+    border-radius: 7px; background: var(--shell-dark);
+    box-shadow: inset 0 2px 3px rgba(0,0,0,0.35), 0 1px 0 rgba(255,255,255,0.22);
+    padding: 2px;
+  }
+  .gba-label {
+    width: 100%; height: 100%; border-radius: 5px; background: #fbfaf7; overflow: hidden;
+    display: flex; align-items: stretch; position: relative;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.14);
+  }
+  .gba-cover { height: 100%; aspect-ratio: 1 / 1; flex-shrink: 0; overflow: hidden; background: #eee; }
+  .gba-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .gba-ltxt {
+    flex: 1; min-width: 0; padding: 5% 5.5%; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .gba-lbrand { font-size: 5.5px; font-weight: 700; letter-spacing: 0.12em; color: #777; display: flex; align-items: center; gap: 3px; }
+  .gba-lbrand i { width: 4px; height: 4px; background: var(--green); display: inline-block; border-radius: 1px; }
+  .gba-ltitle { font-size: 10px; font-weight: 800; line-height: 1.16; color: #161616; letter-spacing: -0.025em; margin-top: 2px;
+    overflow-wrap: break-word; word-break: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .gba-lartist { font-size: 7px; font-weight: 500; color: #666; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gba-lcode { font-size: 5px; letter-spacing: 0.08em; color: #999; margin-top: 2px; }
+  .gba-lgloss {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(125deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 40%);
+  }
+  /* Bottom center tiny notch */
+  .gba-bot-dimple {
+    position: absolute; left: 43%; right: 43%; bottom: 0; height: 4%;
+    background: rgba(0,0,0,0.18); border-radius: 0 0 4px 4px;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.2);
+  }
+
+  /* Grid ("图片这种") view */
+  .home-grid-wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding: 18px 38px 12px; display: none; }
+  .home-grid-wrap.show { display: block; animation: gridIn .45s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes gridIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .home-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 64px 44px; align-items: start;
+  }
+  .cd-grid-card { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .cd-grid-stage {
+    width: 100%; max-width: 245px; aspect-ratio: 1.04 / 1;
+    perspective: 1200px; -webkit-perspective: 1200px; position: relative;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .cd-grid-tilt {
+    transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+    transform: rotateY(30deg) rotateX(7deg);
+    transition: transform .5s cubic-bezier(.2,.8,.2,1);
+  }
+  .cd-grid-card:hover .cd-grid-tilt { transform: rotateY(14deg) rotateX(4deg) translateY(-6px); }
+  .cd-floor-shadow {
+    width: 84%; height: 24px; position: absolute; bottom: 0px; left: 8%;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0.20) 0%, rgba(0,0,0,0.06) 45%, rgba(0,0,0,0) 75%);
+    filter: blur(4px); pointer-events: none;
+    transition: width .5s ease, opacity .5s ease;
+  }
+  .cd-grid-card:hover .cd-floor-shadow { width: 66%; left: 18%; opacity: .8; }
+  .cd-grid-info { margin-top: 22px; }
+  .cd-grid-title { font-size: 15px; font-weight: 500; letter-spacing: -0.01em; }
+  .cd-grid-sub { font-size: 12px; color: #888; margin-top: 5px; }
+  .cd-grid-actions { display: flex; justify-content: center; gap: 16px; margin-top: 11px; font-size: 11.5px; }
+  .cd-grid-actions button { font-size: 11.5px; color: #333; padding: 3px 0; border-bottom: 1px solid transparent; }
+  .cd-grid-actions button:hover { border-bottom-color: var(--green); }
+  .cd-grid-actions button.muted { color: #999; }
+
+  @media (max-width: 640px) {
+    .home-switch-bar { top: 6px; }
+    .home-grid-wrap { padding: 40px 20px 24px; }
+    .home-grid { grid-template-columns: 1fr; gap: 44px; }
+    .cd-grid-stage { max-width: 220px; }
+  }
+
+  @media (max-width: 900px) {
+    .obj-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .site-header { padding: 20px 20px 8px 20px; flex-wrap: wrap; gap: 14px; }
+    .brand { width: 96px; }
+    .nav { gap: 18px; margin-left: auto; }
+    .nav a { font-size: 12.5px; }
+    .home-meta-top { display: none; }
+    .home-foot { left: 20px; right: 20px; font-size: 9.5px; }
+    .home-foot .hint { display: none; }
+    .cf-caption { min-height: 112px; }
+    .cf-title { font-size: 17px; }
+    .obj-grid { grid-template-columns: repeat(2, 1fr); gap: 34px 14px; }
+    .page-wrap { padding: 26px 20px 60px; }
+    .bio-wrap { padding: 34px 20px 70px; }
+    .bio-lead { font-size: 20px; }
+    .sheet { padding: 32px 22px 28px; border: none; }
+    .sheet-cols { grid-template-columns: 1fr; gap: 24px; }
+    .sheet-cover { max-width: 280px; }
+    .sheet-title { font-size: 23px; }
+    .video-sheet { padding: 26px 14px 18px; }
+    .modal-backdrop { padding: 12px; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <a class="brand" href="#/" aria-label="BAADAA Home">
+    <img src="assets/logo.png" alt="Baadaa">
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="#/videos" data-nav="videos">Videos</a>
+    <a href="#/objects" data-nav="objects">Objects</a>
+    <a href="#/bio" data-nav="bio">Bio</a>
+  </nav>
+</header>
+
+<main>
+  <!-- Home View -->
+  <section id="view-home" class="view">
+    <div class="home-stage" id="homeStage">
+      <div class="home-meta-top">BAADAA Records — Selected Releases</div>
+      <div class="home-switch-bar" role="tablist" aria-label="Home view mode">
+        <button id="swFlow" class="on" type="button">CoverFlow</button>
+        <span class="sep">/</span>
+        <button id="swGrid" type="button">Grid</button>
+      </div>
+      <div id="homeFlow" class="cf-mount"></div>
+      <div id="homeGrid" class="home-grid-wrap"></div>
+      <div class="home-foot">
+        <span class="num" id="homeCounter">01 / 06</span>
+        <span class="hint">Drag / Scroll / ← → · Click cover to open</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Members View -->
+  <section id="view-members" class="view">
+    <div class="home-stage">
+      <div class="home-meta-top">Members — Roster</div>
+      <div id="membersFlow" class="cf-mount"></div>
+      <div class="quick-index" id="memberQuickIndex"></div>
+      <div class="home-foot">
+        <span class="num" id="memberCounter">01 / 06</span>
+        <span class="hint">CoverFlow · Click card for profile</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Videos View -->
+  <section id="view-videos" class="view">
+    <div class="home-stage">
+      <div class="home-meta-top">Videos — BAADAA TV</div>
+      <div id="videosFlow" class="cf-mount"></div>
+      <div class="home-foot">
+        <span class="num" id="videoCounter">01 / 06</span>
+        <span class="hint">Click center card to play</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Objects View -->
+  <section id="view-objects" class="view">
+    <div class="page-wrap">
+      <div class="page-kicker">Objects — Physical Releases &amp; Merch</div>
+      <div class="obj-grid" id="objGrid"></div>
+    </div>
+  </section>
+
+  <!-- Bio View -->
+  <section id="view-bio" class="view">
+    <div class="bio-wrap">
+      <img class="bio-logo" src="assets/logo.png" alt="Baadaa logo">
+      <p class="bio-lead">Baadaa is an independent music label and creative collective. Based in Guangzhou — records, videos, objects &amp; everything in between.</p>
+
+      <div class="bio-block" style="margin-top:44px;">
+        <p class="bio-lead" style="font-size:15px;margin-bottom:22px;">Members: Mo1y, Russell, goonleo, kissaki, arboc, mkemogreatagain.</p>
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:14px;color:#333;letter-spacing:-0.01em;">
+          <div><strong style="font-weight:500;color:#111;">Mo1y:</strong> Artist/Producer/Mixing &amp; Mastering</div>
+          <div><strong style="font-weight:500;color:#111;">Russell:</strong> Artist</div>
+          <div><strong style="font-weight:500;color:#111;">goonleo:</strong> Artist</div>
+          <div><strong style="font-weight:500;color:#111;">kissaki:</strong> Artist</div>
+          <div><strong style="font-weight:500;color:#111;">arboc:</strong> Producer/Mixing &amp; Mastering</div>
+          <div><strong style="font-weight:500;color:#111;">mkemogreatagain:</strong> Art Director/Photographer</div>
+        </div>
+      </div>
+
+      <div class="bio-copyright">© 2026 BAADAA RECORDS</div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+  <div class="sheet" id="modalSheet"></div>
+</div>
+
+<script>
+/* =========================================================
+   DATA — 修改这里即可替换艺人、专辑名、曲目、视频和商品信息
+   ========================================================= */
+const IMG = {
+  logo: "assets/logo.png",
+  plugtalk: "assets/plugtalk.jpg",
+  eve: "assets/eve-remains.jpg",
+  mofy: "assets/holy-moly-mo1y.jpg",
+  monster: "assets/cover-monster.jpg",
+  apple: "assets/cover-apple.jpg",
+  katana: "assets/cover-katana.jpg",
+  gaobai: "assets/cover-gaobai.jpg",
+  russellPhoto: "assets/mem-russell.jpg",
+  posterEve: "assets/poster-eve.jpg",
+  posterMofy: "assets/poster-mofy.jpg"
+};
+
+const ALBUMS = [
+  {
+    id: "plugtalk",
+    artist: "goonleo",
+    title: "Plugtalk 插头说",
+    year: "2026",
+    format: "Album · 7 Tracks",
+    cover: IMG.plugtalk,
+    link: "https://163cn.tv/borMRffC",
+    credits: "goonleo · Feat. Mo1y, Russell · BAADAA Records",
+    tracks: [
+      ["彼得帕克", ""],
+      ["otw otw", "ft. Mo1y"],
+      ["2 tone blick", ""],
+      ["gameloft", ""],
+      ["21千克", "ft. Mo1y, Russell"],
+      ["路过", ""],
+      ["where is the plug", "ft. Russell, Mo1y"]
+    ]
+  },
+  {
+    id: "eve",
+    artist: "Russell",
+    title: "EveRemains",
+    year: "2026",
+    format: "Full-length Album · 12 Tracks",
+    cover: IMG.eve,
+    link: "https://163cn.tv/borMBeSf",
+    credits: "Prod. comeonsunset / arboc / 一休Samantha / Glaze · Feat. Mo1y, KOZEN, Kayyy",
+    tracks: [
+      ["隧道", "Prod. comeonsunset"],
+      ["记忆在秋天散落一地", ""],
+      ["放学后", "ft. MoFly"],
+      ["抹茶", "ft. KOZEN"],
+      ["日落至黄昏", "Prod. 一休Samantha"],
+      ["不要让这场梦消失", "Prod. arboc"],
+      ["剩下", ""],
+      ["气泡", "ft. Mo1y, Kayyy"],
+      ["围巾", "Prod. Glaze"],
+      ["笨小孩", "Prod. comeonsunset"],
+      ["下次见", "Prod. arboc"],
+      ["雨想说的 (Remastered)", "Prod. arboc"]
+    ]
+  },
+  {
+    id: "holymoly",
+    artist: "Mo1y",
+    title: "HOLY MOLY",
+    year: "2026",
+    format: "Full-length Album · 18 Tracks",
+    cover: IMG.mofy,
+    link: "https://163cn.tv/borNclkM",
+    credits: "Mo1y · Feat. Russell, Kayyy, KOZEN, MoFly 等 · BAADAA Records",
+    tracks: [
+      ["城市崩塌", ""],
+      ["Motion", ""],
+      ["Boost", "ft. wvyy"],
+      ["要钱不要命", ""],
+      ["Fun", ""],
+      ["Brand New", "ft. sun2brazy"],
+      ["Wonderful", ""],
+      ["Right There", ""],
+      ["Too Late", "ft. Russell"],
+      ["Gone", "ft. vax"],
+      ["Easy Peasy", "ft. MoFly, KOZEN"],
+      ["挥霍", "ft. Russell"],
+      ["在这", ""],
+      ["Camera", ""],
+      ["Losing Control", ""],
+      ["Heartless (Remaster)", ""],
+      ["我们来了 (时代变了)", "ft. Kayyy, Russell"],
+      ["Go For All (FlatBed)", ""]
+    ]
+  }
+];
+
+const MEMBERS = [
+  {
+    id: "russell", name: "Russell", role: "Artist", loc: "Kunming",
+    img: IMG.russellPhoto, albumId: "eve",
+    bio: "BAADAA 成员。2026 年发行全长专辑《EveRemains》，共 12 首曲目，合作制作人包含 comeonsunset、arboc、一休Samantha、Glaze，并有 KOZEN、Mofy、Kayyy 参与献声。"
+  },
+  {
+    id: "mofy", name: "Mo1y", role: "Artist", loc: "Kunming",
+    img: IMG.mofy, albumId: "holymoly",
+    bio: "BAADAA 成员。发行个人专辑《HOLY MOLY》，也参与 Russell《EveRemains》曲目合作（署名 MoFly）。"
+  },
+  {
+    id: "kozen", name: "KOZEN", role: "Artist", loc: "Kunming",
+    img: IMG.gaobai, albumId: "gaobai",
+    bio: "BAADAA 成员。参与 Russell《EveRemains》中《抹茶》的演唱合作。"
+  },
+  {
+    id: "kayyy", name: "Kayyy", role: "Artist", loc: "Kunming",
+    img: IMG.apple, albumId: "apple",
+    bio: "BAADAA 成员。参与《EveRemains》曲目《气泡》的合作演唱。"
+  },
+  {
+    id: "comeonsunset", name: "comeonsunset", role: "Producer / Artist", loc: "Kunming",
+    img: IMG.monster, albumId: "monster",
+    bio: "制作人、艺人。参与制作 Russell《EveRemains》多首曲目（《隧道》《笨小孩》等），个人作品《Monster》。"
+  },
+  {
+    id: "arboc", name: "arboc", role: "Producer / Mixing & Mastering", loc: "Kunming",
+    img: IMG.katana, albumId: "blade",
+    bio: "制作人、混音与母带工程师。负责《EveRemains》多首曲目的编曲制作，提供贴唱混音、分轨混音与伴奏定制服务。Instagram: @arboc · Bilibili: arbocc"
+  }
+];
+
+const VIDEOS = [
+  {
+    id: "v1", title: "不要让这场梦消失 - Official Music Video", artist: "Russell", kind: "Official Music Video", dur: "01:01",
+    img: "assets/vid-russell-mv.jpg", src: "assets/videos/russell-dream-mv.mp4"
+  },
+  {
+    id: "v2", title: "Plugtalk 插头说 - Preview Cut", artist: "goonleo", kind: "Preview Cut", dur: "00:31",
+    img: "assets/vid-plugtalk-preview.jpg", src: "assets/videos/goonleo-plugtalk-preview.mp4"
+  }
+];
+
+const OBJECTS = [
+  { id: "o1", name: "EveRemains — CD (First Press)", meta: "12 Tracks · Jewel Case", price: "¥88", status: "", type: "cd", img: IMG.eve, desc: "Russell《EveRemains》首批实体 CD，标准 CD 盒包装，含歌词本。" },
+  { id: "o9", name: "HOLY MOLY — CD", meta: "18 Tracks · Jewel Case", price: "¥88", status: "", type: "cd", img: IMG.mofy, desc: "Mo1y《HOLY MOLY》实体 CD，标准 CD 盒包装。" },
+  { id: "o10", name: "Plugtalk 插头说 — CD", meta: "7 Tracks · Jewel Case", price: "¥88", status: "", type: "cd", img: IMG.plugtalk, desc: "goonleo《Plugtalk 插头说》实体 CD，标准 CD 盒包装。" },
+  { id: "o6", name: "EveRemains — A2 Poster", meta: "420 × 594 mm", price: "¥49", status: "", type: "poster", img: IMG.posterEve, desc: "专辑视觉原版海报，含完整曲目表与绿色贴纸视觉。" },
+  { id: "o7", name: "HOLY MOLY — A2 Poster", meta: "420 × 594 mm", price: "¥49", status: "", type: "poster", img: IMG.posterMofy, desc: "Mo1y《HOLY MOLY》专辑原版宣传海报。" }
+];
+
+/* Links with empty url render as plain text (fill url to make clickable) */
+const BIO_LINKS = [
+  { label: "Kunming, China", url: "" },
+  { label: "Instagram", url: "" },
+  { label: "Bilibili", url: "" },
+  { label: "网易云音乐", url: "" }
+];
+
+function jewelCaseHTML(coverSrc, title, artist, w, h, d) {
+  const shortLabel = (artist + " — " + title).toUpperCase().slice(0, 28);
+  return `
+    <div class="cd3d" style="--cdw:${w.toFixed(1)}px;--cdh:${h.toFixed(1)}px;--cdd:${d.toFixed(1)}px;">
+      <div class="cd-face cd-back"></div>
+      <div class="cd-face cd-top"></div>
+      <div class="cd-face cd-bottom"></div>
+      <div class="cd-face cd-left"><div class="cd-spine-paper"><span>${shortLabel}</span></div></div>
+      <div class="cd-face cd-right"></div>
+      <div class="cd-face cd-front">
+        <div class="cd-hinge"></div>
+        <div class="cd-booklet"><img src="${coverSrc}" alt="${(title||'').replace(/"/g,'&quot;')}" draggable="false"></div>
+        <div class="cd-rim-top"></div><div class="cd-rim-bot"></div>
+        <div class="cd-glare"></div>
+      </div>
+    </div>`;
+}
+
+/* =========================================================
+   COVERFLOW ENGINE — iPod CoverFlow with mirror reflection
+   ========================================================= */
+class CoverFlow {
+  constructor(mount, items, opts = {}) {
+    this.mount = mount;
+    this.items = items;
+    this.opts = opts;
+    this.onOpen = opts.onOpen || function(){};
+    this.onChange = opts.onChange || function(){};
+    this.onHoverCenter = opts.onHoverCenter || null;
+    this.wide = !!opts.wide;
+    this.threeD = !!opts.threeD;
+    this.angleMax = 56;
+    this.index = Math.max(0, Math.min(items.length - 1, opts.startIndex || 0));
+    this.pos = this.index;
+    this.target = this.index;
+    this.spread = 0.12;
+    this.spreadStart = performance.now();
+    this.destroyed = false;
+    this.raf = null;
+    this.lastFrame = performance.now();
+    this.lastCaptionIdx = -1;
+
+    this.build();
+    this.layout();
+    this.bind();
+    this.loop = this.loop.bind(this);
+    this.raf = requestAnimationFrame(this.loop);
+  }
+
+  build() {
+    this.mount.innerHTML = "";
+    this.flowEl = document.createElement("div");
+    this.flowEl.className = "cf-flow" + (this.threeD ? " is-3d" : "");
+    this.sceneEl = document.createElement("div");
+    this.sceneEl.className = "cf-scene";
+    this.stageEl = document.createElement("div");
+    this.stageEl.className = "cf-stage";
+    this.cards = this.items.map((it, i) => {
+      const card = document.createElement("div");
+      card.className = "cf-card";
+      card.dataset.index = i;
+      const imgSrc = it.img || it.cover;
+      const cw = (this._initW || 280) * 0.88;
+      const ch = cw * 1.02, cd = cw * 0.18;
+      const artInner = this.threeD
+        ? jewelCaseHTML(imgSrc, it.title, it.artist, cw, ch, cd)
+        : `<img src="${imgSrc}" alt="${(it.title || it.name || '').replace(/"/g, '&quot;')}" draggable="false">`;
+      card.innerHTML = `
+        <div class="cf-art">
+          ${artInner}
+          ${this.wide ? `<div class="cf-play-badge"><svg width="18" height="20" viewBox="0 0 18 20" fill="none"><path d="M1 1.5V18.5L17 10L1 1.5Z" fill="#111"/></svg></div>` : ""}
+        </div>
+        <div class="cf-mirror"><img src="${imgSrc}" alt="" draggable="false"></div>
+      `;
+      this.stageEl.appendChild(card);
+      return card;
+    });
+    this.sceneEl.appendChild(this.stageEl);
+    this.flowEl.appendChild(this.sceneEl);
+
+    this.captionEl = document.createElement("div");
+    this.captionEl.className = "cf-caption";
+    this.flowEl.appendChild(this.captionEl);
+    this.mount.appendChild(this.flowEl);
+
+    this.onResize = () => this.layout();
+    window.addEventListener("resize", this.onResize);
+  }
+
+  layout() {
+    const vw = window.innerWidth;
+    let W, unit, sceneH;
+    if (this.wide) {
+      W = vw < 640 ? Math.min(300, vw * 0.70) : Math.min(440, vw * 0.34);
+      unit = W * 0.84;
+      const H = W * 9 / 16;
+      this.H = H;
+      sceneH = H * 1.64;
+    } else {
+      W = vw < 640 ? Math.min(235, vw * 0.50) : Math.min(320, Math.max(250, vw * 0.215));
+      unit = W * (vw < 640 ? 0.84 : 0.79);
+      this.H = W;
+      sceneH = W * 1.64;
+    }
+    this.W = W;
+    this.unit = unit;
+    this.sceneEl.style.height = Math.round(sceneH) + "px";
+    this.cards.forEach(c => {
+      c.style.width = W + "px";
+      c.style.height = this.H + "px";
+      c.style.marginLeft = (-W / 2) + "px";
+      c.style.marginTop = (-this.H * 0.66) + "px";
+    });
+    if (this.threeD) {
+      this.cards.forEach(c => { c.style.marginTop = (-this.H * 0.58) + "px"; });
+    }
+    if (this.threeD) {
+      const cw = W * 0.90, ch = cw * 1.02, cd = cw * 0.18;
+      this.cards.forEach(c => {
+        const box = c.querySelector(".cd3d");
+        if (box) {
+          box.style.setProperty("--cdw", cw.toFixed(1) + "px");
+          box.style.setProperty("--cdh", ch.toFixed(1) + "px");
+          box.style.setProperty("--cdd", cd.toFixed(1) + "px");
+        }
+      });
+    }
+    this.renderCards();
+  }
+
+  bind() {
+    const st = this.stageEl;
+    this.pointerId = null;
+    this.downX = 0; this.startPos = 0; this.moved = false; this.downTime = 0; this.lastX = 0; this.vel = 0;
+
+    this.onPointerDown = (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      this.pointerId = e.pointerId;
+      this.downX = e.clientX; this.lastX = e.clientX;
+      this.startPos = this.pos;
+      this.moved = false;
+      this.downTime = performance.now();
+      this.vel = 0;
+      st.classList.add("dragging");
+    };
+    this.onPointerMove = (e) => {
+      if (this.pointerId !== e.pointerId) return;
+      const dx = e.clientX - this.downX;
+      if (Math.abs(dx) > 5) this.moved = true;
+      if (this.moved) {
+        const n = this.items.length;
+        let next = this.startPos - dx / (this.unit * 1.05);
+        if (next < 0) next = next * 0.35;
+        if (next > n - 1) next = n - 1 + (next - (n - 1)) * 0.35;
+        this.pos = next;
+        this.target = next;
+        this.vel = (e.clientX - this.lastX) / Math.max(1, 16);
+        this.lastX = e.clientX;
+        this.renderCards();
+      }
+    };
+    this.onPointerUp = (e) => {
+      if (this.pointerId !== e.pointerId) return;
+      st.classList.remove("dragging");
+      const wasClick = !this.moved;
+      const n = this.items.length;
+      this.pointerId = null;
+      if (wasClick) {
+        const card = e.target.closest(".cf-card");
+        if (card) {
+          const idx = Number(card.dataset.index);
+          if (idx === this.index && Math.abs(this.pos - idx) < 0.2) {
+            this.onOpen(this.items[idx]);
+          } else {
+            this.goTo(idx);
+          }
+          return;
+        }
+      } else {
+        const flick = this.vel < -2 ? 1 : (this.vel > 2 ? -1 : 0);
+        this.goTo(Math.round(this.pos - flick * 0.6));
+      }
+      this.ensureLoop();
+    };
+    st.addEventListener("pointerdown", this.onPointerDown);
+    window.addEventListener("pointermove", this.onPointerMove);
+    window.addEventListener("pointerup", this.onPointerUp);
+    window.addEventListener("pointercancel", this.onPointerUp);
+
+    // Trackpad horizontal swipe
+    this.wheelLock = 0;
+    this.onWheel = (e) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      if (Math.abs(e.deltaX) < 8) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now < this.wheelLock) return;
+      this.wheelLock = now + 210;
+      this.step(e.deltaX > 0 ? 1 : -1);
+    };
+    this.sceneEl.addEventListener("wheel", this.onWheel, { passive: false });
+
+    // Prev / Next keyboard handled globally via activeFlow
+  }
+
+  step(delta) { this.goTo(this.target + delta); }
+
+  goTo(i) {
+    const clamped = Math.max(0, Math.min(this.items.length - 1, i));
+    this.target = clamped;
+    this.ensureLoop();
+  }
+
+  ensureLoop() {
+    if (this.destroyed) return;
+    this.lastFrame = performance.now();
+    if (!this.raf) this.raf = requestAnimationFrame(this.loop);
+  }
+
+  loop(now) {
+    if (this.destroyed) { this.raf = null; return; }
+    const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    const k = 1 - Math.exp(-dt * 12);
+    this.pos += (this.target - this.pos) * k;
+    if (Math.abs(this.target - this.pos) < 0.0006 && this.pointerId === null) {
+      this.pos = this.target;
+    }
+    // Entrance fan-out animation ("展开")
+    const elapsed = (now - this.spreadStart) / 1000;
+    const dur = 0.85;
+    if (elapsed < dur) {
+      const t = elapsed / dur;
+      const ease = 1 - Math.pow(1 - t, 3);
+      this.spread = 0.12 + 0.88 * ease;
+    } else {
+      this.spread = 1;
+    }
+    this.renderCards();
+    if (this.pos !== this.target || this.spread !== 1) {
+      this.raf = requestAnimationFrame(this.loop);
+    } else {
+      this.raf = null;
+    }
+  }
+
+  renderCards() {
+    const spread = this.spread;
+    const pushZ = (this.W * 0.31);
+    for (let i = 0; i < this.cards.length; i++) {
+      const el = this.cards[i];
+      const d = i - this.pos;
+      const absD = Math.abs(d);
+      if (absD > 5.2) { el.style.display = "none"; continue; }
+      el.style.display = "";
+      const sign = d < 0 ? -1 : 1;
+      const a = Math.min(absD, 1);
+      const effD = absD <= 1 ? absD : 1 + (absD - 1) * 0.62;
+      const tx = sign * this.unit * effD * spread;
+      const angle = -sign * this.angleMax * a;
+      const tz = -pushZ * a * spread;
+      el.style.transform = `translate3d(${tx.toFixed(2)}px, 0px, ${tz.toFixed(2)}px) rotateY(${angle.toFixed(2)}deg)`;
+      el.style.zIndex = String(Math.round(1000 - absD * 100));
+      const op = absD <= 3.4 ? 1 : Math.max(0, 1 - (absD - 3.4) / 0.7);
+      el.style.opacity = op.toFixed(3);
+      el.classList.toggle("is-center", Math.round(this.pos) === i && absD < 0.5);
+    }
+    const idx = Math.max(0, Math.min(this.items.length - 1, Math.round(this.pos)));
+    if (idx !== this.lastCaptionIdx) {
+      this.lastCaptionIdx = idx;
+      this.index = idx;
+      this.renderCaption(this.items[idx]);
+      this.onChange(idx, this.items[idx]);
+    }
+  }
+
+  renderCaption(it) {
+    let sub = "", tag = "", btnLabel = "";
+    if (this.opts.mode === "members") {
+      sub = `${it.name}` === "" ? "" : (it.name + (it.role ? ` · ${it.role}` : ""));
+      sub = it.role ? it.role : "";
+      tag = `${it.loc || "Kunming"} — Roster`;
+      btnLabel = "Member profile →";
+    } else if (this.opts.mode === "videos") {
+      sub = `${it.artist}`;
+      tag = `${it.kind} · ${it.dur}`;
+      btnLabel = "Play video ▶";
+    } else {
+      sub = `${it.artist}`;
+      tag = `${it.format} · ${it.year}`;
+      btnLabel = "去网易云听 ↗";
+    }
+    const mainTitle = this.opts.mode === "members" ? it.name : it.title;
+    this.captionEl.innerHTML = `
+      <div class="cf-title">${mainTitle}</div>
+      <div class="cf-sub">${sub}</div>
+      <div class="cf-tag">${tag}</div>
+      <div class="cf-actions">
+        <button class="cf-arrow" data-act="prev" aria-label="Previous">←</button>
+        <button class="cf-btn primary" data-act="open">${btnLabel}</button>
+        <button class="cf-arrow" data-act="next" aria-label="Next">→</button>
+      </div>
+      ${this.opts.mode === "albums" && it.link ? `<div style="margin-top:8px;"><button class="cf-detail-link" data-act="detail" style="font-size:11px;color:#999;letter-spacing:.06em;padding:3px 0;">Tracklist / 专辑详情</button></div>` : ""}
+    `;
+    this.captionEl.querySelector('[data-act="prev"]').onclick = () => this.step(-1);
+    this.captionEl.querySelector('[data-act="next"]').onclick = () => this.step(1);
+    this.captionEl.querySelector('[data-act="open"]').onclick = () => this.onOpen(this.items[this.index]);
+    const dtBtn = this.captionEl.querySelector('[data-act="detail"]');
+    if (dtBtn) dtBtn.onclick = () => openAlbum(this.items[this.index].id);
+  }
+
+  destroy() {
+    this.destroyed = true;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = null;
+    window.removeEventListener("resize", this.onResize);
+    this.stageEl.removeEventListener("pointerdown", this.onPointerDown);
+    window.removeEventListener("pointermove", this.onPointerMove);
+    window.removeEventListener("pointerup", this.onPointerUp);
+    window.removeEventListener("pointercancel", this.onPointerUp);
+    this.sceneEl.removeEventListener("wheel", this.onWheel);
+  }
+}
+
+/* =========================================================
+   MODAL SYSTEM
+   ========================================================= */
+const backdrop = document.getElementById("modalBackdrop");
+const sheet = document.getElementById("modalSheet");
+
+let currentModalKind = "";
+function openModal(html, extraClass = "") {
+  currentModalKind = "";
+  sheet.className = "sheet " + extraClass;
+  sheet.innerHTML = `<button class="sheet-close" aria-label="Close">×</button>` + html;
+  backdrop.classList.add("open");
+  document.body.style.overflow = "hidden";
+  sheet.querySelector(".sheet-close").onclick = userCloseModal;
+}
+function closeModal() {
+  currentModalKind = "";
+  backdrop.classList.remove("open");
+  sheet.innerHTML = "";
+  document.body.style.overflow = "";
+}
+function userCloseModal() {
+  if (currentModalKind === "object") backToObjects();
+  else closeModal();
+}
+function backToObjects() {
+  closeModal();
+  if (location.hash !== "#/objects") location.hash = "#/objects";
+  else renderRoute();
+}
+backdrop.addEventListener("click", (e) => { if (e.target === backdrop) userCloseModal(); });
+
+function openAlbumLink(a) {
+  if (a.link) window.open(a.link, "_blank", "noopener,noreferrer");
+  else openAlbum(a.id);
+}
+
+function openAlbum(albumId) {
+  const a = ALBUMS.find(x => x.id === albumId) || ALBUMS[0];
+  const m = MEMBERS.find(x => x.albumId === a.id);
+  const rows = a.tracks.map((t, i) => `
+    <li>
+      <span style="display:flex;flex:1;min-width:0;"><span class="t-num">${String(i + 1).padStart(2, "0")}</span><span class="t-name">${t[0]}</span></span>
+      <span class="t-credit">${t[1] || ""}</span>
+    </li>`).join("");
+  openModal(`
+    <div class="sheet-cols">
+      <div><img class="sheet-cover" src="${a.cover}" alt="${a.title}"></div>
+      <div>
+        <div class="sheet-kicker">BAADAA Records — ${a.year}</div>
+        <h2 class="sheet-title">${a.title}</h2>
+        <div class="sheet-artist">by ${a.artist}</div>
+        <ul class="tracklist">${rows}</ul>
+        <div class="cf-tag" style="text-align:left;margin-top:18px;line-height:1.6;">${a.credits}</div>
+        <div class="sheet-actions">
+          ${a.link ? `<a class="link-btn" href="${a.link}" target="_blank" rel="noopener">网易云音乐收听 ↗</a>` : ""}
+          <button class="link-btn" data-close>Close</button>
+        </div>
+      </div>
+    </div>
+  `);
+  sheet.querySelector("[data-close]").onclick = closeModal;
+}
+
+function openMember(memberId) {
+  const m = MEMBERS.find(x => x.id === memberId);
+  if (!m) return;
+  const a = ALBUMS.find(x => x.id === m.albumId);
+  openModal(`
+    <div class="sheet-cols">
+      <div><img class="sheet-cover" src="${m.img}" alt="${m.name}"></div>
+      <div>
+        <div class="sheet-kicker">Member — ${m.role}</div>
+        <h2 class="sheet-title">${m.name}</h2>
+        <div class="sheet-artist">Based in ${m.loc}</div>
+        <p class="bio-text">${m.bio}</p>
+        ${a ? `
+          <div class="bio-label" style="margin-top:28px;margin-bottom:4px;">Releases</div>
+          <button class="release-mini" data-album="${a.id}">
+            <img src="${a.cover}" alt="">
+            <span><div class="r-title">${a.title}</div><div class="r-sub">${a.artist} · ${a.year}</div></span>
+          </button>
+        ` : ""}
+        <div class="sheet-actions">
+          <button class="link-btn" data-close>Close</button>
+        </div>
+      </div>
+    </div>
+  `);
+  const ra = sheet.querySelector("[data-album]");
+  if (ra) ra.onclick = () => openAlbum(ra.dataset.album);
+  sheet.querySelector("[data-close]").onclick = closeModal;
+}
+
+function openVideo(videoId) {
+  const v = VIDEOS.find(x => x.id === videoId);
+  if (!v) return;
+  openModal(`
+    <div style="padding-right:32px;">
+      <div class="sheet-kicker">BAADAA TV — ${v.kind} · ${v.dur}</div>
+    </div>
+    <div class="video-frame">
+      <video src="${v.src}" poster="${v.img}" controls autoplay playsinline preload="auto"></video>
+    </div>
+    <div class="video-info">
+      <div>
+        <div style="font-size:17px;font-weight:500;letter-spacing:-0.01em;">${v.title}</div>
+        <div class="cf-sub">${v.artist}</div>
+      </div>
+      <div class="sheet-kicker">${v.kind}</div>
+    </div>
+  `, "video-sheet");
+  const vid = sheet.querySelector("video");
+  if (vid) {
+    vid.muted = false;
+    const p = vid.play();
+    if (p && p.catch) p.catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+  }
+}
+
+function objectVisualHTML(o) {
+  if (o.type === "cd") {
+    return `<div class="cd-case"><img src="${o.img}" alt=""></div>`;
+  }
+  if (o.type === "vinyl") {
+    return `<div class="vinyl-wrap"><div class="vinyl-disc"><div class="vinyl-label">BAADAA</div></div><div class="vinyl-sleeve"><img src="${o.img}" alt=""></div></div>`;
+  }
+  if (o.type === "tape") {
+    return `<div class="tape"><div class="tape-label"><img src="${o.img}" alt=""></div><div class="tape-window"><div class="tape-reel"></div><div class="tape-reel"></div></div></div>`;
+  }
+  if (o.type === "tee") {
+    return `<svg viewBox="0 0 200 200" style="width:92%;height:92%;overflow:visible;">
+      <path d="M64 34 L36 48 L18 88 L44 98 L52 80 L52 174 L148 174 L148 80 L156 98 L182 88 L164 48 L136 34 C124 46 76 46 64 34 Z" fill="#f4f4f2" stroke="#e2e2de" stroke-width="1.5" stroke-linejoin="round"/>
+      <image href="${IMG.logo}" x="70" y="66" width="60" height="24" preserveAspectRatio="xMidYMid meet"/>
+    </svg>`;
+  }
+  if (o.type === "tote") {
+    return `<svg viewBox="0 0 200 200" style="width:80%;height:80%;overflow:visible;">
+      <path d="M70 62 C70 26 130 26 130 62" fill="none" stroke="#ddd8ce" stroke-width="6" stroke-linecap="round"/>
+      <rect x="42" y="58" width="116" height="122" rx="3" fill="#f6f3ec" stroke="#e4dfd4" stroke-width="1.5"/>
+      <image href="${IMG.logo}" x="62" y="104" width="76" height="30" preserveAspectRatio="xMidYMid meet"/>
+    </svg>`;
+  }
+  if (o.type === "poster") {
+    return `<img class="poster-img" src="${o.img}" alt="">`;
+  }
+  return `<div class="sticker-bg"><img src="${IMG.logo}" alt=""></div>`;
+}
+
+function renderObjects() {
+  const grid = document.getElementById("objGrid");
+  grid.innerHTML = OBJECTS.map(o => `
+    <button class="obj-card" data-obj="${o.id}">
+      <div class="obj-visual"><div class="obj-visual-inner">${objectVisualHTML(o)}</div></div>
+      <div class="obj-name">${o.name}</div>
+      <div class="obj-meta"><span>${o.meta}</span><span class="${o.status === "Sold out" ? "soldout" : ""}">${o.status === "Sold out" ? "Sold out" : o.price}</span></div>
+    </button>
+  `).join("");
+  grid.querySelectorAll("[data-obj]").forEach(btn => {
+    btn.onclick = () => {
+      const target = "#/objects/" + btn.dataset.obj;
+      if (location.hash === target) renderRoute();
+      else location.hash = target;
+    };
+  });
+}
+
+function openObjectModalUI(o) {
+  openModal(`
+    <div class="sheet-cols">
+      <div><div class="obj-visual" style="background:#fafafa;">${objectVisualHTML(o)}</div></div>
+      <div style="padding-top:8px;">
+        <div class="sheet-kicker">BAADAA Objects</div>
+        <h2 class="sheet-title">${o.name}</h2>
+        <div class="sheet-artist">${o.meta} · ${o.price}</div>
+        <p class="bio-text">${o.desc}</p>
+        <div class="sheet-actions">
+          <button class="link-btn" id="objBack">← 返回 Objects</button>
+          <button class="link-btn" id="objContact">联系方式见 Bio →</button>
+        </div>
+      </div>
+    </div>
+  `);
+  currentModalKind = "object";
+  sheet.querySelector("#objBack").onclick = backToObjects;
+  sheet.querySelector("#objContact").onclick = () => { closeModal(); location.hash = "#/bio"; };
+}
+
+function renderBio() {}
+
+/* =========================================================
+   ROUTER
+   ========================================================= */
+let activeFlow = null;
+let currentRoute = "";
+
+function destroyFlow() {
+  if (activeFlow) { activeFlow.destroy(); activeFlow = null; }
+}
+
+function showView(name) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.getElementById("view-" + name).classList.add("active");
+  document.querySelectorAll(".nav a").forEach(a => {
+    a.classList.toggle("active", a.dataset.nav === name);
+  });
+}
+
+function mountCoverFlow(view, items, opts, initialIndex, counterEl, quickEl) {
+  const mountId = view === "home" ? "homeFlow" : view === "members" ? "membersFlow" : "videosFlow";
+  activeFlow = new CoverFlow(document.getElementById(mountId), items, Object.assign({}, opts, {
+    startIndex: initialIndex || 0,
+    onChange: (idx) => {
+      if (counterEl) counterEl.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(items.length).padStart(2, "0")}`;
+      if (quickEl) {
+        quickEl.querySelectorAll("button").forEach((b, i) => b.classList.toggle("current", i === idx));
+      }
+    }
+  }));
+}
+
+let currentHomeView = "flow";
+function setHomeViewMode(mode) {
+  currentHomeView = mode === "grid" ? "grid" : "flow";
+  const flowMount = document.getElementById("homeFlow");
+  const gridWrap = document.getElementById("homeGrid");
+  const swF = document.getElementById("swFlow");
+  const swG = document.getElementById("swGrid");
+  if (!flowMount || !gridWrap) return;
+  flowMount.style.display = currentHomeView === "flow" ? "" : "none";
+  gridWrap.classList.toggle("show", currentHomeView === "grid");
+  if (swF) swF.classList.toggle("on", currentHomeView === "flow");
+  if (swG) swG.classList.toggle("on", currentHomeView === "grid");
+  const homeBar = document.querySelector("#homeStage .home-foot");
+  if (homeBar) homeBar.style.display = currentHomeView === "grid" ? "none" : "flex";
+}
+
+const GBA_SHELLS = [
+  { name: "Glacier", shell: "#b7c9dd", dark: "#7d93ad", light: "#e3eefb", emboss: "#526b86" },
+  { name: "Emerald", shell: "#2e6f57", dark: "#1a4535", light: "#62a48a", emboss: "#143328" },
+  { name: "Ruby", shell: "#c9343f", dark: "#8b1c26", light: "#eb6c76", emboss: "#6e121b" }
+];
+
+function ndsCartHTML(a, idx, w) {
+  const sh = GBA_SHELLS[idx % GBA_SHELLS.length];
+  const h = w / 0.93, d = w * 0.115;
+  return `
+    <div class="nds3d" style="--nw:${w.toFixed(1)}px;--nh:${h.toFixed(1)}px;--nd:${d.toFixed(1)}px;--shell:${sh.shell};--shell-dark:${sh.dark};--shell-light:${sh.light};--emboss:${sh.emboss};">
+      <div class="nds-face nds-back"></div>
+      <div class="nds-face nds-top"></div>
+      <div class="nds-face nds-bottom"></div>
+      <div class="nds-face nds-left"></div>
+      <div class="nds-face nds-right"></div>
+      <div class="nds-face nds-front">
+        <div class="nds-label-well">
+          <div class="nds-label">
+            <div class="nds-banner"><span class="baadaa-b">BAADAA RECORDS</span></div>
+            <div class="nds-art-wrap">
+              <img class="nds-art-bg" src="${a.cover}" alt="" aria-hidden="true" draggable="false">
+              <img class="nds-art-fg" src="${a.cover}" alt="${(a.title||'').replace(/"/g,'&quot;')}" draggable="false">
+            </div>
+          </div>
+        </div>
+        <div class="nds-model-no">NTR-005</div>
+        <div class="nds-rim"></div>
+      </div>
+    </div>`;
+}
+
+function mountHomeGrid() {
+  const wrap = document.getElementById("homeGrid");
+  const vw = window.innerWidth;
+  const cw = vw < 640 ? 182 : 194;
+  wrap.innerHTML = `<div class="home-grid">` + ALBUMS.map((a, idx) => `
+    <div class="cd-grid-card">
+      <div class="cd-grid-stage" data-gopen="${a.id}" role="button" tabindex="0" aria-label="${a.title}">
+        <div class="cd-floor-shadow" style="bottom:8%; width:82%;"></div>
+        <div class="cd-grid-tilt">${ndsCartHTML(a, idx, cw)}</div>
+      </div>
+      <div class="cd-grid-info">
+        <div class="cd-grid-title">${a.title}</div>
+        <div class="cd-grid-sub">${a.artist} · ${a.year}</div>
+        <div class="cd-grid-actions">
+          <button data-gnet="${a.id}">网易云收听 ↗</button>
+          <button class="muted" data-gtrack="${a.id}">Tracklist</button>
+        </div>
+      </div>
+    </div>`).join("") + `</div>`;
+  wrap.querySelectorAll("[data-gopen]").forEach(el => {
+    el.onclick = () => {
+      const a = ALBUMS.find(x => x.id === el.dataset.gopen);
+      if (a) openAlbumLink(a);
+    };
+    el.onkeydown = (e) => { if (e.key === "Enter") el.click(); };
+  });
+  wrap.querySelectorAll("[data-gnet]").forEach(b => {
+    b.onclick = (e) => { e.stopPropagation(); const a = ALBUMS.find(x => x.id === b.dataset.gnet); if (a) openAlbumLink(a); };
+  });
+  wrap.querySelectorAll("[data-gtrack]").forEach(b => {
+    b.onclick = (e) => { e.stopPropagation(); openAlbum(b.dataset.gtrack); };
+  });
+}
+
+function renderRoute() {
+  closeModal();
+  destroyFlow();
+  const hash = location.hash || "#/";
+  currentRoute = hash;
+  const parts = hash.replace(/^#\//, "").split("/").filter(Boolean);
+
+  if (parts.length === 0) {
+    showView("home");
+    mountCoverFlow("home", ALBUMS, {
+      mode: "albums",
+      onOpen: (a) => openAlbumLink(a)
+    }, 1, document.getElementById("homeCounter"), null);
+    mountHomeGrid();
+    setHomeViewMode(currentHomeView);
+    window.scrollTo(0, 0);
+    return;
+  }
+
+  const key = parts[0];
+  if (key === "members") {
+    location.hash = "#/bio";
+    return;
+  } else if (key === "videos") {
+    showView("videos");
+    mountCoverFlow("videos", VIDEOS, {
+      mode: "videos",
+      wide: true,
+      onOpen: (v) => openVideo(v.id)
+    }, 0, document.getElementById("videoCounter"), null);
+    window.scrollTo(0, 0);
+  } else if (key === "objects") {
+    showView("objects");
+    window.scrollTo(0, 0);
+    if (parts[1]) {
+      const o = OBJECTS.find(x => x.id === parts[1]);
+      if (o) openObjectModalUI(o);
+      else { location.hash = "#/objects"; return; }
+    }
+  } else if (key === "bio") {
+    showView("bio");
+    window.scrollTo(0, 0);
+  } else {
+    location.hash = "#/";
+  }
+}
+
+function jumpToMember(memberId) {
+  closeModal();
+  location.hash = "#/bio";
+}
+
+window.addEventListener("hashchange", renderRoute);
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { userCloseModal(); return; }
+  if (backdrop.classList.contains("open")) return;
+  if (!activeFlow) return;
+  if (e.key === "ArrowLeft") { e.preventDefault(); activeFlow.step(-1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); activeFlow.step(1); }
+  else if (e.key === "Enter") { e.preventDefault(); activeFlow.onOpen(activeFlow.items[activeFlow.index]); }
+});
+
+renderObjects();
+renderBio();
+document.getElementById("swFlow").onclick = () => setHomeViewMode("flow");
+document.getElementById("swGrid").onclick = () => setHomeViewMode("grid");
+window.addEventListener("resize", () => { if (currentRoute === "#/" || currentRoute === "") mountHomeGrid(); });
+renderRoute();
+</script>
+<div hidden aria-hidden="true">
+<img src="assets/vid-russell-mv.jpg" alt=""><img src="assets/vid-plugtalk-preview.jpg" alt="">
+<img src="assets/logo.png" alt="">
+<img src="assets/plugtalk.jpg" alt=""><img src="assets/holy-moly-mo1y.jpg" alt="">
+<img src="assets/eve-remains.jpg" alt="">
+<img src="assets/cover-monster.jpg" alt="">
+<img src="assets/cover-apple.jpg" alt="">
+<img src="assets/cover-katana.jpg" alt="">
+<img src="assets/cover-gaobai.jpg" alt="">
+<img src="assets/mem-russell.jpg" alt="">
+<img src="assets/poster-eve.jpg" alt="">
+<img src="assets/poster-mofy.jpg" alt="">
+<video src="assets/videos/russell-dream-mv.mp4" preload="none"></video>
+<video src="assets/videos/goonleo-plugtalk-preview.mp4" preload="none"></video>
+</div>
+</body>
+</html>
