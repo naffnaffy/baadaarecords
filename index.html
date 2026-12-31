@@ -137,9 +137,11 @@
   .obj-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 52px 26px; }
   .obj-card { cursor: pointer; text-align: left; display: block; width: 100%; }
   .obj-visual {
-    aspect-ratio: 1/1; background: #fafafa; display: flex; align-items: center; justify-content: center;
-    position: relative; overflow: hidden; padding: 12%;
+    width: 100%; aspect-ratio: 1/1; background: #fafafa; display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden; padding: 12%; min-width: 0;
   }
+  .obj-visual.has-cd-photo { padding: 0; }
+  .cd-photo { width: 100%; height: 100%; aspect-ratio: 1/1; object-fit: cover; display: block; min-width: 0; }
   .obj-visual-inner { width: 100%; height: 100%; transition: transform .45s cubic-bezier(.2,.8,.2,1); display:flex; align-items:center; justify-content:center; position:relative; }
   .obj-card:hover .obj-visual-inner { transform: scale(1.045); }
   .obj-name { font-size: 13.5px; font-weight: 500; margin-top: 14px; }
@@ -612,7 +614,7 @@
     .bio-wrap { padding: 34px 20px 70px; }
     .bio-lead { font-size: 20px; }
     .sheet { padding: 32px 22px 28px; border: none; }
-    .sheet-cols { grid-template-columns: 1fr; gap: 24px; }
+    .sheet-cols { grid-template-columns: minmax(0, 1fr); gap: 24px; }
     .sheet-cover { max-width: 280px; }
     .sheet-title { font-size: 23px; }
     .video-sheet { padding: 26px 14px 18px; }
@@ -936,9 +938,9 @@ const VIDEOS = [
 ];
 
 const OBJECTS = [
-  { id: "o1", name: "EveRemains — CD (First Press)", meta: "12 Tracks · Jewel Case", price: "¥88", status: "", type: "cd", img: IMG.eve, desc: "Russell《EveRemains》首批实体 CD，标准 CD 盒包装，含歌词本。" },
-  { id: "o9", name: "HOLY MOLY — CD", meta: "18 Tracks · Jewel Case", price: "¥88", status: "", type: "cd", img: IMG.mofy, desc: "Mo1y《HOLY MOLY》实体 CD，标准 CD 盒包装。" },
-  { id: "o10", name: "Plugtalk 插头说 — CD", meta: "7 Tracks · Jewel Case", price: "¥88", status: "", type: "cd", img: IMG.plugtalk, desc: "goonleo《Plugtalk 插头说》实体 CD，标准 CD 盒包装。" },
+  { id: "o1", name: "EveRemains — CD (First Press)", meta: "12 Tracks · Jewel Case", price: "¥88", status: "", type: "cd", img: IMG.eve, mockup: "assets/cd-eve-box.jpg", desc: "Russell《EveRemains》首批实体 CD，标准 CD 盒包装，含歌词本。" },
+  { id: "o9", name: "HOLY MOLY — CD", meta: "18 Tracks · Jewel Case", price: "¥88", status: "", type: "cd", img: IMG.mofy, mockup: "assets/cd-mofy-box.jpg", desc: "Mo1y《HOLY MOLY》实体 CD，标准 CD 盒包装。" },
+  { id: "o10", name: "Plugtalk 插头说 — CD", meta: "7 Tracks · Jewel Case", price: "¥88", status: "", type: "cd", img: IMG.plugtalk, mockup: "assets/cd-plugtalk-box.jpg", desc: "goonleo《Plugtalk 插头说》实体 CD，标准 CD 盒包装。" },
   { id: "o6", name: "EveRemains — A2 Poster", meta: "420 × 594 mm", price: "¥49", status: "", type: "poster", img: IMG.posterEve, desc: "专辑视觉原版海报，含完整曲目表与绿色贴纸视觉。" },
   { id: "o7", name: "HOLY MOLY — A2 Poster", meta: "420 × 594 mm", price: "¥49", status: "", type: "poster", img: IMG.posterMofy, desc: "Mo1y《HOLY MOLY》专辑原版宣传海报。" }
 ];
@@ -1397,7 +1399,7 @@ function openVideo(videoId) {
 
 function objectVisualHTML(o) {
   if (o.type === "cd") {
-    return `<div class="cd-case"><img src="${o.img}" alt=""></div>`;
+    return `<img class="cd-photo" src="${o.mockup || o.img}" alt="${(o.name || '').replace(/"/g, '&quot;')}">`;
   }
   if (o.type === "vinyl") {
     return `<div class="vinyl-wrap"><div class="vinyl-disc"><div class="vinyl-label">BAADAA</div></div><div class="vinyl-sleeve"><img src="${o.img}" alt=""></div></div>`;
@@ -1428,7 +1430,7 @@ function renderObjects() {
   const grid = document.getElementById("objGrid");
   grid.innerHTML = OBJECTS.map(o => `
     <button class="obj-card" data-obj="${o.id}">
-      <div class="obj-visual"><div class="obj-visual-inner">${objectVisualHTML(o)}</div></div>
+      <div class="obj-visual${o.type === "cd" ? " has-cd-photo" : ""}"><div class="obj-visual-inner">${objectVisualHTML(o)}</div></div>
       <div class="obj-name">${o.name}</div>
       <div class="obj-meta"><span>${o.meta}</span><span class="${o.status === "Sold out" ? "soldout" : ""}">${o.status === "Sold out" ? "Sold out" : o.price}</span></div>
     </button>
@@ -1445,7 +1447,7 @@ function renderObjects() {
 function openObjectModalUI(o) {
   openModal(`
     <div class="sheet-cols">
-      <div><div class="obj-visual" style="background:#fafafa;">${objectVisualHTML(o)}</div></div>
+      <div><div class="obj-visual${o.type === "cd" ? " has-cd-photo" : ""}" style="background:#fafafa;">${objectVisualHTML(o)}</div></div>
       <div style="padding-top:8px;">
         <div class="sheet-kicker">BAADAA Objects</div>
         <h2 class="sheet-title">${o.name}</h2>
@@ -1661,7 +1663,7 @@ renderRoute();
 <img src="assets/poster-mofy.jpg" alt="">
 <video src="assets/videos/russell-dream-mv.mp4" preload="none"></video>
 <video src="assets/videos/goonleo-plugtalk-preview.mp4" preload="none"></video>
-</div>
+<img src="assets/cd-eve-box.jpg"><img src="assets/cd-mofy-box.jpg"><img src="assets/cd-plugtalk-box.jpg"></div>
 
 <script>
 (function () {
