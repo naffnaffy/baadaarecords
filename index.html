@@ -640,12 +640,8 @@
     transform: translateY(-100%);
     transition: transform .7s cubic-bezier(.76,0,.24,1);
   }
-  .intro-cup {
-    position: absolute; left: 0; top: 0; display: block;
-    transform-origin: 50% 50%;
-    filter: drop-shadow(0 22px 26px rgba(0,0,0,0.12));
-    will-change: transform, opacity; pointer-events: none;
-  }
+  .intro-cup { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .intro-ice-src { display: none; }
   .intro-canvas {
     position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none;
   }
@@ -661,9 +657,12 @@
 <body>
 <div class="intro-curtain" id="introCurtain" aria-hidden="true">
   <img class="intro-cup" id="introCup" src="assets/intro-cup.png" alt="">
+  <img class="intro-ice-src" id="introIce1" src="assets/intro-ice1.png" alt="">
+  <img class="intro-ice-src" id="introIce2" src="assets/intro-ice2.png" alt="">
   <canvas class="intro-canvas" id="introCanvas"></canvas>
   <div class="intro-skip">Click anywhere to skip</div>
 </div>
+
 
 <header class="site-header">
   <a class="brand" href="#/" aria-label="BAADAA Home">
@@ -1632,16 +1631,23 @@ renderRoute();
 
 <script>
 (function () {
+  var started = false;
   var curtain = document.getElementById("introCurtain");
   var cup = document.getElementById("introCup");
   var canvas = document.getElementById("introCanvas");
+  var ice1El = document.getElementById("introIce1");
+  var ice2El = document.getElementById("introIce2");
   if (!curtain || !cup || !canvas) return;
   var ctx = canvas.getContext("2d");
   document.body.style.overflow = "hidden";
 
-  var LIP_NX = 0.846154, LIP_NY = 0.262937;
   var W = window.innerWidth, H = window.innerHeight, DPR = Math.min(window.devicePixelRatio || 1, 2);
-  var drops = [], bubbles = [], rafId = null, startTs = null, finished = false;
+  var rafId = null, startTs = null, lastNow = null, finished = false;
+  var seeds = [], bubbles = [];
+  var sSeed = 1234567;
+  function rnd() { sSeed = (sSeed * 16807) % 2147483647; return (sSeed - 1) / 2147483646; }
+  for (var si = 0; si < 200; si++) seeds.push({ r1: rnd(), r2: rnd(), r3: rnd(), r4: rnd(), r5: rnd() });
+
   var SKIP_QS = location.search.match(/introT=([\d.]+)/);
   var FROZEN_T = SKIP_QS ? parseFloat(SKIP_QS[1]) : null;
 
@@ -1651,22 +1657,18 @@ renderRoute();
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   resize();
-  window.addEventListener("resize", function () { if (!finished) { resize(); if (FROZEN_T !== null) drawScene(FROZEN_T); } });
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function easeOutCubic(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
   function easeInOutCubic(t) { t = clamp(t, 0, 1); return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2; }
-  function easeInCubic(t) { t = clamp(t, 0, 1); return t*t*t; }
 
-  // Timeline:
-  // 0.00-0.62 drop in | 0.62-1.15 tilt to pour | 1.00-2.70 pour stream & pool rises
-  // 2.65-3.20 full green flood hold + wordmark | 3.20-3.95 liquid drains down to reveal homepage
+  // ---- Cup motion choreography (same pacing as v1) ----
   function cupPose(t) {
     var landscape = W / H > 1.05;
     var size = landscape ? Math.min(W * 0.42, H * 0.50) : Math.min(W * 0.90, H * 0.60);
     var targetX = W * (landscape ? 0.43 : 0.45);
-    var targetY = H * (landscape ? 0.39 : 0.39);
+    var targetY = H * (landscape ? 0.38 : 0.39);
     var cx = targetX, cy = targetY, rot = 0, sc = 1, op = 1;
 
     if (t < 0.62) {
@@ -1679,109 +1681,719 @@ renderRoute();
       var w = easeInOutCubic((t - 0.62) / 0.20);
       rot = lerp(0, -11, w);
       cx = targetX - w * W * 0.015;
-    } else if (t < 1.18) {
-      var k = easeInOutCubic((t - 0.82) / 0.36);
-      rot = lerp(-11, 126, k);
+    } else if (t < 1.25) {
+      var k = easeInOutCubic((t - 0.82) / 0.43);
+      rot = lerp(-11, 116, k);
       cx = lerp(targetX - W * 0.015, W * (landscape ? 0.41 : 0.44), k);
-      cy = lerp(targetY, H * (landscape ? 0.31 : 0.32), k);
-    } else {
-      var m = clamp((t - 1.18) / 1.55, 0, 1);
-      rot = lerp(126, 140, easeOutCubic(m));
+      cy = lerp(targetY, H * (landscape ? 0.29 : 0.30), k);
+    } else if (t < 2.05) {
+      var h = easeInOutCubic((t - 1.25) / 0.80);
+      rot = lerp(116, 128, h) + Math.sin((t - 1.25) * 9) * 1.5;
       cx = W * (landscape ? 0.41 : 0.44);
-      cy = H * (landscape ? 0.31 : 0.32) + m * H * 0.012;
+      cy = H * (landscape ? 0.29 : 0.30);
+    } else {
+      var m = clamp((t - 2.05) / 0.68, 0, 1);
+      rot = lerp(128, 143, easeInOutCubic(m));
+      cx = W * (landscape ? 0.41 : 0.44) + Math.sin(m * 6.0) * W * 0.004;
+      cy = H * (landscape ? 0.29 : 0.30) + m * H * 0.012;
     }
     var s = size * sc;
     return { cx: cx, cy: cy, size: s, rot: rot, op: op };
   }
 
-  function lipWorld(pose) {
-    var dx = (LIP_NX - 0.5) * pose.size, dy = (LIP_NY - 0.5) * pose.size;
-    var r = pose.rot * Math.PI / 180;
-    return { x: pose.cx + dx * Math.cos(r) - dy * Math.sin(r), y: pose.cy + dx * Math.sin(r) + dy * Math.cos(r), angle: r };
+  // Cup local orthonormal basis (unit vectors in unrotated 715 sprite px)
+  // EU: across mouth width, EV: along cup depth toward bottom
+  var EUX = 0.885924, EUY = 0.463812, EVX = -0.463812, EVY = 0.885924;
+  var MC_NX = 0.627972, MC_NY = 0.183217; // inner mouth center (460-11,135-4)/715
+  var ELL_ROT = 22.5 * Math.PI / 180;    // inner mouth ellipse major-axis angle in sprite
+  var ELL_A = 170 / 715, ELL_B = 60.5 / 715;
+  var D_FRAC = 0.28, W0_FRAC = 0.214, WD_FRAC = 0.176;
+  var SP_FRAC = 0.0185;                  // particle rest spacing in fraction of sprite size
+  var G_ACC = 2300;
+
+  function halfW(dFrac) {
+    var k = clamp(dFrac / D_FRAC, 0, 1);
+    return lerp(W0_FRAC, WD_FRAC, k);
+  }
+  function botD(uFrac, dFrac) {
+    var hw = halfW(dFrac) || W0_FRAC;
+    return D_FRAC - 0.045 * Math.pow(uFrac / hw, 2);
   }
 
-  function mouthAxis(pose) {
-    // local up-axis of cup in original image: (sin28, -cos28)
-    var lx = Math.sin(28 * Math.PI / 180), ly = -Math.cos(28 * Math.PI / 180);
-    var r = pose.rot * Math.PI / 180;
-    var x = lx * Math.cos(r) - ly * Math.sin(r);
-    var y = lx * Math.sin(r) + ly * Math.cos(r);
-    var len = Math.hypot(x, y) || 1;
-    return { x: x / len, y: y / len };
+  function mouthWorld(pose) {
+    var dx = (MC_NX - 0.5) * pose.size, dy = (MC_NY - 0.5) * pose.size;
+    var r = pose.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    return { x: pose.cx + dx * c - dy * s, y: pose.cy + dx * s + dy * c };
+  }
+  function localToWorld(pose, u, d, m) {
+    var dx = (u * EUX + d * EVX) * pose.size;
+    var dy = (u * EUY + d * EVY) * pose.size;
+    var r = pose.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    return { x: m.x + dx * c - dy * s, y: m.y + dx * s + dy * c };
+  }
+  function worldToLocal(pose, x, y, m) {
+    var rx = x - m.x, ry = y - m.y;
+    var r = pose.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    var dx = (rx * c + ry * s) / pose.size;
+    var dy = (-rx * s + ry * c) / pose.size;
+    return { u: dx * EUX + dy * EUY, d: dx * EVX + dy * EVY };
+  }
+
+  // ---- Unified particle fluid system (world-space positions + local cup constraints) ----
+  var MAXP = 2200;
+  var px = new Float32Array(MAXP), py = new Float32Array(MAXP);
+  var ox = new Float32Array(MAXP), oy = new Float32Array(MAXP);
+  var prx = new Float32Array(MAXP), pry = new Float32Array(MAXP);
+  var vx = new Float32Array(MAXP), vy = new Float32Array(MAXP);
+  var tvx = new Float32Array(MAXP), tvy = new Float32Array(MAXP);
+  var inCup = new Uint8Array(MAXP), pAlive = new Uint8Array(MAXP);
+  var N = 0;
+  var CELL = 22, GH = 32768;
+  var heads = new Int32Array(GH), next = new Int32Array(MAXP);
+  var gridCell = CELL;
+  var simTime = 0, lipVelX = 0, lipVelY = 0, lastLipX = null, lastLipY = null;
+
+  function impRefX(ts) { return mouthWorld(cupPose(ts)).x; }
+  function buildGrid(cell, h) {
+    gridCell = cell;
+    heads.fill(-1);
+    var inv = 1 / cell;
+    for (var i = 0; i < N; i++) {
+      if (!pAlive[i]) continue;
+      var gx = Math.floor(px[i] * inv), gy = Math.floor(py[i] * inv);
+      var key = ((gx * 73856093) ^ (gy * 19349663)) & (GH - 1);
+      next[i] = heads[key];
+      heads[key] = i;
+    }
+  }
+
+  function forNeighbors(i, cell, h, cb) {
+    var inv = 1 / cell;
+    var gx = Math.floor(px[i] * inv), gy = Math.floor(py[i] * inv);
+    var h2 = h * h;
+    for (var dx = -1; dx <= 1; dx++) {
+      for (var dy = -1; dy <= 1; dy++) {
+        var key = (((gx + dx) * 73856093) ^ ((gy + dy) * 19349663)) & (GH - 1);
+        var j = heads[key];
+        while (j !== -1) {
+          if (j > i && pAlive[j]) {
+            var ddx = px[j] - px[i], ddy = py[j] - py[i];
+            if (ddx * ddx + ddy * ddy < h2) cb(i, j);
+          }
+          j = next[j];
+        }
+      }
+    }
+  }
+
+  function initFluid() {
+    N = 0;
+    var pose0 = cupPose(0);
+    var m0 = mouthWorld(pose0);
+    var stepU = SP_FRAC * 0.95, stepD = SP_FRAC * 0.84;
+    var row = 0;
+    for (var d = -0.058; d < D_FRAC - 0.01; d += stepD, row++) {
+      var hw = halfW(d) - 0.016;
+      var off = (row % 2) * stepU * 0.5;
+      for (var u = -hw + off; u <= hw; u += stepU) {
+        if (N >= MAXP) break;
+        var w = localToWorld(pose0, u, d, m0);
+        px[N] = w.x; py[N] = w.y;
+        vx[N] = 0; vy[N] = 90;
+        inCup[N] = 1; pAlive[N] = 1;
+        N++;
+      }
+    }
+    emitCursor = 0;
+    ices = [
+      { u: -0.05, d: 0.004, vu: 0, vd: 0, ang: 0, wF: 0.2378, hF: 0.1790, el: ice1El },
+      { u:  0.10, d: 0.022, vu: 0, vd: 0, ang: 0, wF: 0.1944, hF: 0.1231, el: ice2El }
+    ];
+  }
+
+  var ices = [];
+  var emitCursor = 0, emitCarry = 0, rateSmooth = 0;
+
+  function stepPhysics(dt) {
+    if (dt <= 0) return;
+    simTime += dt;
+    var t = simTime;
+    var SUB = 2, subDt = dt / SUB;
+    var sizeMid = cupPose(t).size;
+    var SP = sizeMid * SP_FRAC;
+    var dMin = SP * 0.96, h = SP * 2.2;
+    CELL = h;
+
+    for (var s = 0; s < SUB; s++) {
+      var ts = t - (SUB - 1 - s) * subDt;
+      var pose = cupPose(ts);
+      var size = pose.size, m = mouthWorld(pose);
+
+      // Integrate gravity
+      for (var i = 0; i < N; i++) {
+        if (!pAlive[i]) continue;
+        vy[i] += G_ACC * subDt;
+        ox[i] = px[i]; oy[i] = py[i];
+        px[i] += vx[i] * subDt;
+        py[i] += vy[i] * subDt;
+      }
+
+      // Position relaxation (positions only; velocity updated with bounded impulse later)
+      for (var pass = 0; pass < 2; pass++) {
+        buildGrid(h, h);
+        for (var a = 0; a < N; a++) {
+          if (!pAlive[a]) continue;
+          var isIn = inCup[a] === 1;
+          forNeighbors(a, CELL, h, function (i, j) {
+            var dx = px[j] - px[i], dy = py[j] - py[i];
+            var r = Math.sqrt(dx * dx + dy * dy);
+            if (r < 0.001) { dx = 0.05; dy = 0.03; r = 0.058; }
+            var corr = 0;
+            if (r < dMin) {
+              corr = (r - dMin) * (isIn ? 0.28 : 0.18);
+            } else if (!isIn && inCup[j] === 0 && r < dMin * 1.7) {
+              corr = Math.min(0.28, (r - dMin) * 0.02); // very gentle short-range surface tension
+            }
+            if (corr !== 0) {
+              var ux = dx / r, uy = dy / r;
+              px[i] += ux * corr; py[i] += uy * corr;
+              px[j] -= ux * corr; py[j] -= uy * corr;
+            }
+          });
+        }
+
+        // Interior cup cavity walls (incl. mouth plane cap at d=0.01)
+        for (var k = 0; k < N; k++) {
+          if (!pAlive[k] || !inCup[k]) continue;
+          var lp = worldToLocal(pose, px[k], py[k], m);
+          var hwLim = halfW(lp.d) - 0.012;
+          var maxD = botD(lp.u, lp.d) - 0.012;
+          if (lp.d < -0.064) lp.d = -0.064;
+          if (lp.u < -hwLim) lp.u = -hwLim;
+          else if (lp.u > hwLim) lp.u = hwLim;
+          if (lp.d > maxD) lp.d = maxD;
+          var nw = localToWorld(pose, lp.u, lp.d, m);
+          px[k] = nw.x; py[k] = nw.y;
+        }
+
+        // Exterior cannot enter solid cup body cone
+        for (var e = 0; e < N; e++) {
+          if (!pAlive[e] || inCup[e]) continue;
+          var ep = worldToLocal(pose, px[e], py[e], m);
+          if (ep.d > 0.0 && ep.d < 0.72) {
+            var outerHW = halfW(clamp(ep.d, 0, D_FRAC)) + 0.018;
+            if (Math.abs(ep.u) < outerHW) {
+              ep.u = (ep.u >= 0 ? 1 : -1) * outerHW;
+              var wOut = localToWorld(pose, ep.u, ep.d, m);
+              px[e] = wOut.x; py[e] = wOut.y;
+            }
+          }
+        }
+      }
+
+      // Save position after constraints, before pool interactions
+      for (var pr = 0; pr < N; pr++) { prx[pr] = px[pr]; pry[pr] = py[pr]; }
+
+      // Pool surface & bounds
+      var pLvl = poolLevel(ts);
+      var baseY = H - pLvl;
+      if (t >= 3.2) baseY = H + 300;
+      var slosh = getSlosh(ts);
+      for (var q = 0; q < N; q++) {
+        if (!pAlive[q]) continue;
+        if (px[q] < 5) px[q] = 5; else if (px[q] > W - 5) px[q] = W - 5;
+        if (!inCup[q] && baseY < H + 60) {
+          var sy = waveSurfaceY(px[q], ts, baseY, slosh);
+          if (py[q] > sy) {
+            var depth = py[q] - sy;
+            px[q] = ox[q] + (px[q] - ox[q]) * 0.35;
+            if (depth > 10) py[q] = sy + 10 + (depth - 10) * 0.05;
+          }
+        }
+        if (py[q] > H + 90) pAlive[q] = 0;
+      }
+
+      // Velocity update: blend gravity-predicted velocity with bounded constraint correction
+      var invDt = 1 / subDt;
+      for (var v = 0; v < N; v++) {
+        if (!pAlive[v]) continue;
+        var predVx = (prx[v] - ox[v]) * invDt, predVy = (pry[v] - oy[v]) * invDt;
+        var finVx = (px[v] - ox[v]) * invDt, finVy = (py[v] - oy[v]) * invDt;
+        // Pre-pool-penalty velocity is physical velocity; pool contact adds bounded damping
+        var nvx = predVx, nvy = predVy;
+        var dvx = (finVx - predVx), dvy = (finVy - predVy);
+        // limit constraint delta speed to avoid projection explosions
+        var dvxC = clamp(dvx, -300, 300), dvyC = clamp(dvy, -300, 300);
+        nvx = nvx * 0.7 + (predVx + dvxC) * 0.3;
+        nvy = nvy * 0.7 + (predVy + dvyC) * 0.3;
+        if (!inCup[v]) {
+          // Free falling liquid: air drag tiny, keep ballistic speed growth
+          nvx *= 0.997; nvy *= 0.998;
+          var sp2 = nvx * nvx + nvy * nvy;
+          if (sp2 > 2300 * 2300) { var s2 = 2300 / Math.sqrt(sp2); nvx *= s2; nvy *= s2; }
+        } else {
+          var dmpI = 0.992;
+          nvx *= dmpI; nvy *= dmpI;
+          var s3 = nvx * nvx + nvy * nvy;
+          if (s3 > 950 * 950) { var s4 = 950 / Math.sqrt(s3); nvx *= s4; nvy *= s4; }
+        }
+        vx[v] = nvx; vy[v] = nvy;
+      }
+
+      // Very light viscosity on interior only (keeps free stream ballistic & lively)
+      buildGrid(h, h);
+      for (var sm = 0; sm < N; sm++) {
+        if (!pAlive[sm] || !inCup[sm]) { tvx[sm] = vx[sm]; tvy[sm] = vy[sm]; continue; }
+        var cnt = 0, ax = 0, ay = 0, invC = 1 / CELL;
+        var gx = Math.floor(px[sm] * invC), gy = Math.floor(py[sm] * invC);
+        for (var nx = -1; nx <= 1; nx++) for (var ny = -1; ny <= 1; ny++) {
+          var key2 = (((gx + nx) * 73856093) ^ ((gy + ny) * 19349663)) & (GH - 1);
+          var jj = heads[key2];
+          while (jj !== -1) {
+            if (inCup[jj] && pAlive[jj]) { ax += vx[jj]; ay += vy[jj]; cnt++; }
+            jj = next[jj];
+          }
+        }
+        tvx[sm] = vx[sm]; tvy[sm] = vy[sm];
+        if (cnt > 1) { tvx[sm] = vx[sm] * 0.7 + (ax / cnt) * 0.3; tvy[sm] = vy[sm] * 0.7 + (ay / cnt) * 0.3; }
+      }
+      for (var w2 = 0; w2 < N; w2++) { if (inCup[w2] && pAlive[w2]) { vx[w2] = tvx[w2]; vy[w2] = tvy[w2]; } }
+    }
+
+    // Compact dead particles
+    for (var c = N - 1; c >= 0; c--) {
+      if (!pAlive[c]) {
+        var last = N - 1;
+        if (c !== last) {
+          px[c] = px[last]; py[c] = py[last];
+          vx[c] = vx[last]; vy[c] = vy[last];
+          inCup[c] = inCup[last]; pAlive[c] = 1;
+        }
+        N--;
+      }
+    }
+
+    // ---- Hydrostatic head-driven overflow via non-overlapping rotating lip slots ----
+    var poseNow = cupPose(t);
+    if (t > 2.85) { updateIce(dt, poseNow, t); return; }
+    var mNow = mouthWorld(poseNow);
+    var gpx = G_ACC / poseNow.size;
+    var sr2 = Math.sin(poseNow.rot * Math.PI / 180), cr2 = Math.cos(poseNow.rot * Math.PI / 180);
+    var gxS2 = gpx * sr2, gyS2 = gpx * cr2;
+    var gu = gxS2 * EUX + gyS2 * EUY, gd = gxS2 * EVX + gyS2 * EVY;
+    var gl = Math.hypot(gu, gd) || 1, gun = gu / gl, gdn = gd / gl;
+    var downSign = gu >= 0 ? 1 : -1;
+    var hwLip = halfW(0) - 0.018;
+    var sLip = downSign * hwLip * gun;
+
+    var sArr = [];
+    var inIndices = [];
+    for (var ii = 0; ii < N; ii++) {
+      if (inCup[ii] && pAlive[ii]) {
+        var lp2 = worldToLocal(poseNow, px[ii], py[ii], mNow);
+        sArr.push(lp2.u * gun + lp2.d * gdn);
+        inIndices.push(ii);
+      }
+    }
+    var nIn = inIndices.length;
+    if (nIn > 0) {
+      sArr.sort(function (a, b) { return a - b; });
+      var topK = Math.min(nIn, Math.max(2, Math.floor(nIn * 0.16)));
+      var sSurf = 0;
+      for (var k2 = 0; k2 < topK; k2++) sSurf += sArr[k2];
+      sSurf /= topK;
+      var head = sLip - sSurf;
+      var rate = head > 0.001 ? clamp(head * 3600, 12, 330) : 0;
+      if (t >= 1.0 && t < 2.35 && nIn > 10) rate = Math.max(rate, 225);
+      if (t < 0.96) rate = 0;
+
+      rateSmooth += (rate - rateSmooth) * Math.min(1, dt * 12);
+      emitCarry += rateSmooth * dt;
+      var nEmit = Math.floor(emitCarry);
+      if (nEmit > 0) {
+        emitCarry -= nEmit;
+        // Remove interior particles closest to mouth & downhill side
+        inIndices.sort(function (ia, ib) {
+          var la = worldToLocal(poseNow, px[ia], py[ia], mNow), lb = worldToLocal(poseNow, px[ib], py[ib], mNow);
+          return (la.d * 1.5 + Math.abs(la.u - downSign * hwLip * 0.75)) - (lb.d * 1.5 + Math.abs(lb.u - downSign * hwLip * 0.75));
+        });
+        // Fixed non-overlapping lip slots on downhill half of lip arc
+        var uLo = downSign * hwLip * 0.35, uHi = downSign * hwLip * 1.0;
+        if (uLo > uHi) { var tmp = uLo; uLo = uHi; uHi = tmp; }
+        var nSlots = 13;
+        var outX = -(EVX * cr2 - EVY * sr2);
+        var outY = -(EVX * sr2 + EVY * cr2);
+        var vOut = 110 + 45 * Math.min(1, Math.max(0, head) * 8);
+        for (var eK = 0; eK < nEmit && eK < inIndices.length; eK++) {
+          var idxE = inIndices[eK];
+          if (!inCup[idxE]) continue;
+          // rotate slot so newly spawned droplets never land in same spot twice in a row
+          var slot = (emitCursor + eK * 5) % nSlots;
+          var uSp = lerp(uLo, uHi, (slot + 0.5) / nSlots);
+          // stagger d slightly by slot parity so cross-band neighbors never overlap
+          var dSp = -0.014 - (slot % 3) * (dMin / poseNow.size * 0.95);
+          var wp = localToWorld(poseNow, uSp, dSp, mNow);
+          // remove this interior particle by swapping with last interior? Simpler: mark dead and append? N compaction handles dead, but array order mixes inCup flags fine:
+          // Instead of killing slot & losing particle count budget, convert in place (position non-overlapping guaranteed by slots):
+          px[idxE] = wp.x; py[idxE] = wp.y;
+          inCup[idxE] = 0;
+          // Exit velocity: tangent along lip toward downhill edge + gentle outward/downward pour
+          var tangX = (EUX * cr2 - EUY * sr2) * downSign; // unit vector along +downhill u in world
+          var tangY = (EUX * sr2 + EUY * cr2) * downSign;
+          vx[idxE] = outX * vOut * 0.45 + tangX * 28 + (slot % 3 - 1) * 5;
+          vy[idxE] = Math.abs(outY) * vOut * 0.5 + Math.max(0, tangY) * 25 + 165;
+        }
+        emitCursor = (emitCursor + nEmit * 5) % nSlots;
+      }
+    }
+
+    updateIce(dt, poseNow, t);
+  }
+
+  function updateIce(dt, pose, t) {
+    var m = mouthWorld(pose);
+    var size = pose.size;
+    var gpx = G_ACC / size;
+    var sr = Math.sin(pose.rot * Math.PI / 180), cr = Math.cos(pose.rot * Math.PI / 180);
+    var gxS = gpx * sr, gyS = gpx * cr;
+    var gu = gxS * EUX + gyS * EUY, gd = gxS * EVX + gyS * EVY;
+    var glen = Math.hypot(gu, gd) || 1;
+    var gun = gu / glen, gdn = gd / glen;
+
+    var sArr = [];
+    for (var i = 0; i < N; i++) {
+      if (inCup[i] && pAlive[i]) {
+        var lp = worldToLocal(pose, px[i], py[i], m);
+        sArr.push(lp.u * gun + lp.d * gdn);
+      }
+    }
+    sArr.sort(function (a, b) { return a - b; });
+    var sSurf = 0.06;
+    if (sArr.length > 6) {
+      var tk = Math.max(2, Math.floor(sArr.length * 0.2));
+      var sm2 = 0;
+      for (var q2 = 0; q2 < tk; q2++) sm2 += sArr[q2];
+      sSurf = sm2 / tk + 0.018;
+    }
+
+    for (var k = 0; k < ices.length; k++) {
+      var ic = ices[k];
+      var sc = ic.u * gun + ic.d * gdn;
+      var depth = sc - sSurf;
+      var Rc = 0.036;
+      var sub = clamp((depth + Rc) / (2 * Rc), 0, 1.4);
+      var buoy = sub * 2.1;
+      ic.vu += gu * (1 - buoy) * dt;
+      ic.vd += gd * (1 - buoy) * dt;
+      var drag = Math.exp(-5.0 * dt);
+      ic.vu *= drag; ic.vd *= drag;
+      ic.u += ic.vu * dt;
+      ic.d += ic.vd * dt;
+
+      var hw = halfW(ic.d) - 0.03;
+      if (ic.u < -hw) { ic.u = -hw; ic.vu = Math.abs(ic.vu) * 0.3; }
+      if (ic.u > hw) { ic.u = hw; ic.vu = -Math.abs(ic.vu) * 0.3; }
+      if (ic.d > 0.28) { ic.d = 0.28; ic.vd = -Math.abs(ic.vd) * 0.3; }
+      if (ic.d < -0.03) { ic.d = -0.03; ic.vd = Math.abs(ic.vd) * 0.25; }
+      ic.ang = lerp(ic.ang, Math.atan2(gu, gd) * 0.38 + Math.sin(t * 4.5 + k * 2.1) * 0.06, clamp(dt * 5, 0, 1));
+    }
+    if (ices.length === 2) {
+      var a = ices[0], b = ices[1];
+      var du = b.u - a.u, dd = b.d - a.d;
+      var dist = Math.hypot(du, dd), minD = 0.062;
+      if (dist < minD && dist > 1e-5) {
+        var push = (minD - dist) * 0.5;
+        a.u -= du / dist * push; a.d -= dd / dist * push;
+        b.u += du / dist * push; b.d += dd / dist * push;
+      }
+    }
+  }
+
+  function advanceTo(targetT) {
+    targetT = Math.min(targetT, 3.95);
+    if (targetT < simTime) { initFluid(); simTime = 0; }
+    while (simTime < targetT - 1e-6) {
+      var step = Math.min(1 / 120, targetT - simTime);
+      stepPhysics(step);
+    }
   }
 
   function poolLevel(t) {
-    // liquid height from bottom in px
     if (t < 1.06) return -40;
     if (t < 2.65) {
       var p = (t - 1.06) / (2.65 - 1.06);
-      // slow start then surging flood
-      var p2 = clamp((p - 0.12) / 0.88, 0, 1); var eased = 0.12 * easeOutCubic(clamp(p / 0.3, 0, 1)) + 0.88 * p2 * p2;
+      var p2 = clamp((p - 0.12) / 0.88, 0, 1);
+      var eased = 0.12 * easeOutCubic(clamp(p / 0.3, 0, 1)) + 0.88 * p2 * p2;
       return lerp(0, H + 120, clamp(eased, 0, 1));
     }
     return H + 120;
   }
-
+  function getSlosh(t) {
+    if (t >= 3.0) return 0.04 * Math.sin(t * 3);
+    return Math.exp(-Math.max(0, t - 1.1) * 1.8) * Math.sin((t - 1.1) * 5.2) * 0.65;
+  }
   function waveSurfaceY(x, t, baseY, slosh) {
     var normX = x / Math.max(W, 1) - 0.5;
     var s1 = Math.sin(x * 0.012 + t * 7.2) * 13 + Math.sin(x * 0.027 - t * 11.5) * 6;
-    return baseY + normX * slosh * H * 0.16 + s1 * (t > 3.0 ? 0.45 : 1);
+    return baseY + normX * slosh * H * 0.065 + s1 * (t > 3.0 ? 0.45 : 1);
   }
 
-  // Pre-seeded deterministic droplets & splash bursts
-  var seeds = [];
-  (function () {
-    var s = 1234567;
-    function rnd() { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }
-    for (var i = 0; i < 160; i++) {
-      seeds.push({ r1: rnd(), r2: rnd(), r3: rnd(), r4: rnd(), r5: rnd() });
+  // ---- Metaball liquid renderer (pre-baked smooth polynomial falloff stamp + thresholding) ----
+  var offC = document.createElement("canvas"), offCtx = offC.getContext("2d", { willReadFrequently: true });
+  var K_RES = 0.42;
+  var stampC = document.createElement("canvas");
+  (function makeStamp() {
+    var S = 64, R = S / 2;
+    stampC.width = S; stampC.height = S;
+    var sctx = stampC.getContext("2d");
+    var im = sctx.createImageData(S, S);
+    for (var y = 0; y < S; y++) for (var x = 0; x < S; x++) {
+      var dx = (x + 0.5 - R) / R, dy = (y + 0.5 - R) / R;
+      var q2 = dx * dx + dy * dy;
+      var a = q2 < 1 ? Math.pow(1 - q2, 2) : 0;
+      var idx = (y * S + x) * 4;
+      im.data[idx] = 255; im.data[idx + 1] = 255; im.data[idx + 2] = 255;
+      im.data[idx + 3] = Math.round(a * 112);
     }
+    sctx.putImageData(im, 0, 0);
   })();
 
-  function drawScene(t) {
+  function renderMetaballs(isInterior, pose, m) {
+    var size = pose.size;
+    var SP = size * SP_FRAC;
+    var R_draw = isInterior ? SP * 2.05 : SP * 2.3;
+    var rOff = R_draw * K_RES;
+
+    var minX = W + 50, maxX = -50, minY = H + 50, maxY = -50, cnt = 0;
+    for (var i = 0; i < N; i++) {
+      if (!pAlive[i] || (inCup[i] === 1) !== isInterior) continue;
+      if (!isInterior && py[i] < -40) continue;
+      cnt++;
+      if (px[i] - R_draw < minX) minX = px[i] - R_draw;
+      if (px[i] + R_draw > maxX) maxX = px[i] + R_draw;
+      if (py[i] - R_draw < minY) minY = py[i] - R_draw;
+      if (py[i] + R_draw > maxY) maxY = py[i] + R_draw;
+    }
+    if (!cnt) return;
+
+    // Slight margin for soft edges
+    minX = Math.max(0, Math.floor(minX - 8)); minY = Math.max(0, Math.floor(minY - 8));
+    maxX = Math.min(W, Math.ceil(maxX + 8)); maxY = Math.min(H, Math.ceil(maxY + 8));
+    if (maxX <= minX || maxY <= minY) return;
+
+    var ow = Math.ceil(W * K_RES) + 2, oh = Math.ceil(H * K_RES) + 2;
+    if (offC.width !== ow || offC.height !== oh) { offC.width = ow; offC.height = oh; }
+    offCtx.globalCompositeOperation = "source-over";
+    offCtx.clearRect(0, 0, ow, oh);
+    offCtx.globalCompositeOperation = "lighter";
+
+    for (var j = 0; j < N; j++) {
+      if (!pAlive[j] || (inCup[j] === 1) !== isInterior) continue;
+      offCtx.drawImage(stampC, px[j] * K_RES - rOff, py[j] * K_RES - rOff, rOff * 2, rOff * 2);
+    }
+
+    var bx0 = Math.floor(minX * K_RES), by0 = Math.floor(minY * K_RES);
+    var bx1 = Math.min(offC.width, Math.ceil(maxX * K_RES)), by1 = Math.min(offC.height, Math.ceil(maxY * K_RES));
+    if (bx1 <= bx0 || by1 <= by0) return;
+    var bw = bx1 - bx0, bh = by1 - by0;
+    var img = offCtx.getImageData(bx0, by0, bw, bh);
+    var d = img.data;
+    var iso = isInterior ? 0.20 : 0.19;
+    for (var p = 0; p < d.length; p += 4) {
+      var a = d[p + 3] / 255;
+      if (a <= iso) { d[p + 3] = 0; continue; }
+      var t = clamp((a - iso) / 0.13, 0, 1);
+      var alpha = t * t * (3 - 2 * t);
+      var rim = clamp(1 - (a - iso) / 0.34, 0, 1);
+      d[p] = Math.round(lerp(22, 160, rim * 0.72));
+      d[p + 1] = Math.round(lerp(232, 255, rim * 0.8));
+      d[p + 2] = Math.round(lerp(67, 190, rim * 0.75));
+      d[p + 3] = Math.round(alpha * 255);
+    }
+    offCtx.putImageData(img, bx0, by0);
+
+    // Draw only bounding box region back to main canvas
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(offC, bx0, by0, bw, bh, bx0 / K_RES, by0 / K_RES, bw / K_RES, bh / K_RES);
+    ctx.restore();
+  }
+
+  function traceInnerEllipse(pose) {
+    ctx.beginPath();
+    var m = mouthWorld(pose);
+    var A = ELL_A * pose.size * 0.99, B = ELL_B * pose.size * 0.99;
+    var ce = Math.cos(ELL_ROT), se = Math.sin(ELL_ROT);
+    var r = pose.rot * Math.PI / 180, cr = Math.cos(r), sr = Math.sin(r);
+    for (var k = 0; k <= 64; k++) {
+      var th = (k / 64) * Math.PI * 2;
+      var lx = Math.cos(th) * A * ce - Math.sin(th) * B * se;
+      var ly = Math.cos(th) * A * se + Math.sin(th) * B * ce;
+      var wx = m.x + lx * cr - ly * sr, wy = m.y + lx * sr + ly * cr;
+      if (k === 0) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy);
+    }
+    ctx.closePath();
+  }
+
+  function drawInterior(pose, t) {
+    var m = mouthWorld(pose);
+    // Draw interior liquid inside mouth ellipse clip
+    ctx.save();
+    traceInnerEllipse(pose);
+    ctx.clip();
+    renderMetaballs(true, pose, m);
+    // Draw ice cubes on top of interior liquid (partially submerged look via alpha shadow under cube)
+    for (var k = 0; k < ices.length; k++) {
+      var ic = ices[k];
+      if (!ic.el || !ic.el.complete) continue;
+      var w = localToWorld(pose, ic.u, ic.d, m);
+      var iw = ic.wF * pose.size * 0.88, ih = ic.hF * pose.size * 0.88;
+      ctx.save();
+      ctx.translate(w.x, w.y);
+      ctx.rotate(pose.rot * Math.PI / 180 + ic.ang);
+      ctx.drawImage(ic.el, -iw / 2, -ih / 2, iw, ih);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawPool(t, baseY, slosh) {
+    ctx.save();
+    // Find impact mound from exterior particles near pool surface
+    var impX = -999, impCnt = 0;
+    for (var i = 0; i < N; i++) {
+      if (!inCup[i] && pAlive[i]) {
+        var sy0 = waveSurfaceY(px[i], t, baseY, slosh);
+        if (Math.abs(py[i] - sy0) < 45) { impX += px[i]; impCnt++; }
+      }
+    }
+    if (impCnt > 0) impX /= impCnt; else impX = W * 0.5;
+    var moundAmp = (t > 1.05 && t < 2.8) ? clamp(impCnt / 25, 0.2, 1) * 26 * Math.exp(-Math.max(0, t - 2.45) * 2) : 0;
+
+    function syAt(x) {
+      var bump = impX > 0 ? moundAmp * Math.exp(-Math.pow((x - impX) / 80, 2)) : 0;
+      return waveSurfaceY(x, t, baseY, slosh) - bump;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(-20, H + 80);
+    for (var x = -20; x <= W + 20; x += 8) ctx.lineTo(x, syAt(x));
+    ctx.lineTo(W + 20, H + 80);
+    ctx.closePath();
+    var g = ctx.createLinearGradient(0, baseY, 0, H);
+    g.addColorStop(0, "#1CF04B");
+    g.addColorStop(0.35, "#16E843");
+    g.addColorStop(1, "#0FD23A");
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // bright meniscus highlight band
+    ctx.beginPath();
+    for (var x2 = -20; x2 <= W + 20; x2 += 8) { var yy = syAt(x2); if (x2 === -20) ctx.moveTo(x2, yy); else ctx.lineTo(x2, yy); }
+    for (var x3 = W + 20; x3 >= -20; x3 -= 8) ctx.lineTo(x3, syAt(x3) + 14);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(150,255,178,0.62)";
+    ctx.fill();
+
+    // impact foam bubbles near pour landing zone
+    if (moundAmp > 3) {
+      for (var fb = 0; fb < 16; fb++) {
+        var sfb = seeds[60 + fb];
+        var fx = impX + (sfb.r1 - 0.5) * 130;
+        var fy = syAt(fx) + 3 + sfb.r2 * 14;
+        var fr = 2.2 + sfb.r3 * 5.5 * (moundAmp / 26);
+        ctx.beginPath(); ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(200,255,214,0.7)"; ctx.fill();
+      }
+    }
+
+    // rising bubbles inside pool
+    for (var b = 0; b < 22; b++) {
+      var sd = seeds[b];
+      var bx = ((sd.r1 + t * (0.03 + sd.r2 * 0.05)) % 1) * W;
+      var depth = ((sd.r3 - t * (0.45 + sd.r4 * 0.5)) % 1 + 1) % 1;
+      var by = syAt(bx) + 22 + depth * Math.max(40, (H - baseY));
+      var br = 2.5 + sd.r5 * 6;
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.18)"; ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawGreenBody(t, drainY) {
+    ctx.save();
+    // Liquid drains downward: body occupies [ySurface(x), H+200]
+    function ySurf(x) { return drainWaveY(x, t, drainY); }
+    ctx.beginPath();
+    ctx.moveTo(-20, H + 200);
+    for (var x = -20; x <= W + 20; x += 6) ctx.lineTo(x, ySurf(x));
+    ctx.lineTo(W + 20, H + 200);
+    ctx.closePath();
+    ctx.fillStyle = "#16E843";
+    ctx.fill();
+
+
+
+    // bright meniscus highlight band just below top edge
+    ctx.beginPath();
+    for (var x2 = -20; x2 <= W + 20; x2 += 6) { var yy = ySurf(x2); if (x2 === -20) ctx.moveTo(x2, yy); else ctx.lineTo(x2, yy); }
+    for (var x3 = W + 20; x3 >= -20; x3 -= 6) ctx.lineTo(x3, ySurf(x3) + 16);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(120,255,155,0.55)";
+    ctx.fill();
+    ctx.restore();
+  }
+  function drainWaveY(x, t, drainY) {
+    return drainY + Math.sin(x * 0.014 + t * 9) * 14 + Math.cos(x * 0.031 - t * 12) * 7;
+  }
+
+  var sceneT = -1;
+  function renderAt(t) {
+    sceneT = t;
     ctx.clearRect(0, 0, W, H);
-    var pose = cupPose(t);
-    cup.style.opacity = pose.op;
-    cup.style.width = pose.size + "px";
-    cup.style.height = pose.size + "px";
-    cup.style.transform = "translate(" + (pose.cx - pose.size / 2) + "px," + (pose.cy - pose.size / 2) + "px) rotate(" + pose.rot + "deg)";
     curtain.classList.toggle("pouring", t >= 0.95);
 
-    var baseY = H - poolLevel(t); // y coordinate of pool surface
-    var slosh = t < 3.0 ? Math.exp(-Math.max(0, t - 1.1) * 1.8) * Math.sin((t - 1.1) * 5.2) * 0.65 : 0.04 * Math.sin(t * 3);
-    var lip = lipWorld(pose);
-    var axis = mouthAxis(pose);
-
-    var inExit = t >= 3.2;
-    if (inExit) {
-      cup.style.opacity = "0";
-      var p = easeInOutCubic((t - 3.2) / 0.75);
-      var drainY = lerp(-160, H + 200, p);
+    if (t >= 3.2) {
       curtain.style.background = "transparent";
-      if (drainY < H + 200) {
-        drawGreenBody(t, drainY);
-      }
+      var p = easeInOutCubic((t - 3.2) / 0.75);
+      var drainY = lerp(-30, H + 150, p);
+      if (drainY < H + 130) drawGreenBody(t, drainY);
+      drawWordmark(t);
       return;
     }
 
-    // Draw pool body (from wavy surface down to bottom) BEFORE stream? Stream falls INTO pool -> draw pool first, then stream & splashes above pool so they blend in.
+    var pose = cupPose(t);
+    // 1) Cup body sprite (with logo & clean inner wall)
+    ctx.save();
+    ctx.globalAlpha = pose.op;
+    ctx.translate(pose.cx, pose.cy);
+    ctx.rotate(pose.rot * Math.PI / 180);
+    ctx.shadowColor = "rgba(0,0,0,0.10)"; ctx.shadowBlur = 22; ctx.shadowOffsetY = 16;
+    ctx.drawImage(cup, -pose.size / 2, -pose.size / 2, pose.size, pose.size);
+    ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.restore();
+
+    // 2) Interior simulated liquid & floating ice cubes (until cup submerges)
+    var baseY = H - poolLevel(t);
+    var slosh = getSlosh(t);
+    var m = mouthWorld(pose);
+    if (m.y < baseY + pose.size * 0.12) {
+      drawInterior(pose, t);
+    }
+
+    // 3) Rising pool heightfield submerging cup
     if (baseY < H + 80) {
       drawPool(t, baseY, slosh);
     }
 
-    // Pour stream active while mouth above pool & flow window
-    var flowIn = clamp((t - 0.98) / 0.16, 0, 1);
-    var flowOut = 1 - clamp((t - 2.45) / 0.25, 0, 1);
-    var flow = flowIn * flowOut;
-    var surfaceAtLip = waveSurfaceY(lip.x, t, baseY, slosh);
-    if (flow > 0.01 && lip.y < surfaceAtLip - 6) {
-      drawJet(lip, axis, baseY, slosh, flow, t);
-    }
+    // 4) Exterior liquid stream & droplets metaballs (on top, merges with pool color)
+    renderMetaballs(false, pose, m);
 
-    // Deterministic ballistic droplets & splashes around impact zone
-    drawParticles(t, lip, axis, flow, baseY, slosh);
+    drawWordmark(t);
+  }
 
-    // Full flood hold overlay wordmark
+  function drawWordmark(t) {
     if (t >= 2.62) {
       var wop = clamp((t - 2.64) / 0.22, 0, 1) * (1 - clamp((t - 3.12) / 0.1, 0, 1));
       if (wop > 0.01) {
@@ -1792,10 +2404,10 @@ renderRoute();
         ctx.textBaseline = "middle";
         var fs = Math.max(13, Math.min(W * 0.034, 22));
         ctx.font = "600 " + fs + "px \"Helvetica Neue\", Helvetica, Arial, sans-serif";
-        ctx.letterSpacing = (fs * 0.38) + "px";
+        try { ctx.letterSpacing = (fs * 0.38) + "px"; } catch (e) {}
         ctx.fillText("BAADAA RECORDS", W / 2 + fs * 0.19, H / 2 - fs * 0.6);
         ctx.font = "400 " + (fs * 0.58) + "px \"Helvetica Neue\", Helvetica, Arial, sans-serif";
-        ctx.letterSpacing = (fs * 0.22) + "px";
+        try { ctx.letterSpacing = (fs * 0.22) + "px"; } catch (e) {}
         ctx.globalAlpha = wop * 0.85;
         ctx.fillText("INDEPENDENT MUSIC LABEL", W / 2 + fs * 0.11, H / 2 + fs * 1.35);
         ctx.restore();
@@ -1803,231 +2415,20 @@ renderRoute();
     }
   }
 
-  function traceWavePath(yBase, slosh, t, dir, extraOffset) {
-    // builds path along surface from x=0..W (step 8px)
-    var pts = [];
-    for (var x = -16; x <= W + 16; x += 8) {
-      pts.push([x, waveSurfaceY(x, t, yBase, slosh) + (extraOffset || 0)]);
-    }
-    return pts;
-  }
-
-  function drawPool(t, baseY, slosh) {
-    ctx.save();
-    var pts = traceWavePath(baseY, slosh, t, 1, 0);
-    // main liquid body
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], H + 80);
-    for (var i = 0; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.lineTo(pts[pts.length - 1][0], H + 80);
-    ctx.closePath();
-    var g = ctx.createLinearGradient(0, baseY, 0, H);
-    g.addColorStop(0, "#1CF04B");
-    g.addColorStop(0.35, "#16E843");
-    g.addColorStop(1, "#0FD23A");
-    ctx.fillStyle = g;
-    ctx.fill();
-
-    // bright meniscus highlight band along top surface
-    var pts2 = traceWavePath(baseY, slosh, t, 1, 15);
-    ctx.beginPath();
-    for (var i = 0; i < pts.length; i++) {
-      if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]); else ctx.lineTo(pts[i][0], pts[i][1]);
-    }
-    for (var j = pts2.length - 1; j >= 0; j--) ctx.lineTo(pts2[j][0], pts2[j][1]);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(155, 255, 180, 0.55)";
-    ctx.fill();
-
-    // subtle secondary inner wave band
-    var pts3 = traceWavePath(baseY, slosh * 0.6, t + 0.35, 1, 52);
-    ctx.beginPath();
-    for (var i = 0; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1] + 22);
-    for (var j = pts3.length - 1; j >= 0; j--) ctx.lineTo(pts3[j][0], pts3[j][1]);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(10, 175, 45, 0.18)";
-    ctx.fill();
-
-    // rising bubbles inside pool
-    for (var b = 0; b < 26; b++) {
-      var sd = seeds[b];
-      var bx = ((sd.r1 + t * (0.03 + sd.r2 * 0.05)) % 1) * W;
-      var depth = ((sd.r3 - t * (0.45 + sd.r4 * 0.5)) % 1 + 1) % 1;
-      var by = waveSurfaceY(bx, t, baseY, slosh) + 24 + depth * (H - baseY + 120);
-      var br = 2.5 + sd.r5 * 7;
-      ctx.beginPath();
-      ctx.arc(bx, by, br, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255,255,255,0.20)";
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function drawJet(lip, axis, baseY, slosh, flow, t) {
-    // parabolic jet trajectory starting slightly over lip
-    var v0 = lerp(250, 400, clamp((t - 1.0) / 0.5, 0, 1)) * lerp(0.4, 1, flow);
-    var vx0 = axis.x * v0, vy0 = axis.y * v0 + 60;
-    var g = 2450;
-    var sx0 = lip.x - axis.x * 20, sy0 = lip.y - axis.y * 20;
-    var pts = [], step = 0.008, tt = 0;
-    var hitX = sx0, hitY = baseY;
-    while (tt < 1.6) {
-      var x = sx0 + vx0 * tt + Math.sin(tt * 16 - t * 22) * 4.2 * tt;
-      var y = sy0 + vy0 * tt + 0.5 * g * tt * tt;
-      var sy = waveSurfaceY(x, t, baseY, slosh);
-      if (y >= sy) { pts.push([x, sy]); hitX = x; hitY = sy; break; }
-      pts.push([x, y]);
-      hitX = x; hitY = y;
-      tt += step;
-    }
-    if (pts.length < 2) return;
-
-    var maxW = lerp(12, 46, flow) * (Math.min(W, H) / 430 * 0.55 + 0.45);
-    function ribbon(widthScale, offsetFrac, color) {
-      var left = [], right = [];
-      for (var i = 0; i < pts.length; i++) {
-        var p = i / (pts.length - 1);
-        var q0 = pts[Math.max(0, i - 1)], q1 = pts[Math.min(pts.length - 1, i + 1)];
-        var dx = q1[0] - q0[0], dy = q1[1] - q0[1], len = Math.hypot(dx, dy) || 1;
-        var nx = -dy / len, ny = dx / len;
-        // stream narrows slightly as it accelerates downward
-        var w = (maxW * widthScale * (1.14 - 0.34 * p) * (1 + 0.12 * Math.sin(t * 30 - p * 15))) / 2;
-        var off = offsetFrac * maxW;
-        left.push([pts[i][0] + nx * (off + w), pts[i][1] + ny * (off + w)]);
-        right.push([pts[i][0] + nx * (off - w), pts[i][1] + ny * (off - w)]);
-      }
-      ctx.beginPath();
-      ctx.moveTo(left[0][0], left[0][1]);
-      for (var i = 1; i < left.length; i++) ctx.lineTo(left[i][0], left[i][1]);
-      for (var j = right.length - 1; j >= 0; j--) ctx.lineTo(right[j][0], right[j][1]);
-      ctx.closePath();
-      ctx.fillStyle = color;
-      ctx.fill();
-      // rounded start & end caps so jet merges seamlessly with cup liquid and pool
-      var startP = pts[0], end = pts[pts.length - 1];
-      if (widthScale === 1.0) { ctx.beginPath(); ctx.arc(startP[0], startP[1], maxW * widthScale * 0.55, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); }
-      ctx.beginPath(); ctx.arc(end[0], end[1], maxW * widthScale * 0.38, 0, Math.PI * 2);
-      ctx.fillStyle = color; ctx.fill();
-    }
-    ribbon(1.0, 0, "#16E843");
-    ribbon(0.32, -0.24, "rgba(175, 255, 196, 0.72)");
-    ribbon(0.22, 0.30, "rgba(6, 170, 45, 0.30)");
-
-    // impact foam mound & crown splash where jet meets pool
-    var wob = 1 + 0.15 * Math.sin(t * 38);
-    var mw = maxW * 1.25 * wob;
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(hitX, hitY + 4, mw, mw * 0.34, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#5EFF85";
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(hitX, hitY + 3, mw * 0.62, mw * 0.2, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(225,255,232,0.85)";
-    ctx.fill();
-    ctx.restore();
-    return { x: hitX, y: hitY };
-  }
-
-  function drawParticles(t, lip, axis, flow, baseY, slosh) {
-    if (t < 1.02) return;
-    // Ballistic spray droplets from impact zone using seeded emission slots (0.06s spacing)
-    var slotDur = 0.055;
-    for (var i = 0; i < seeds.length; i++) {
-      var born = 1.04 + i * slotDur;
-      if (born > t || t > 3.15) continue;
-      var age = t - born;
-      var sd = seeds[i];
-      if (flow < 0.3 && born > 2.3) continue;
-      var life = 0.45 + sd.r3 * 0.45;
-      if (age > life) continue;
-      // impact point approximation at emission time using current lip trajectory history approx
-      // use deterministic analytic impact location by evaluating stream at `born`
-      var ip = jetImpactApprox(born);
-      if (!ip) continue;
-      var dir = sd.r1 < 0.5 ? -1 : 1;
-      var vx = dir * (70 + sd.r2 * 330) + 30;
-      var vy = -(210 + sd.r4 * 430);
-      var px = ip.x + (sd.r5 - 0.5) * 30 + vx * age;
-      var py = ip.y - 6 + vy * age + 0.5 * 2200 * age * age;
-      if (py > waveSurfaceY(px, t, baseY, slosh) + 12) continue;
-      var r = (2.2 + sd.r3 * 5.2) * (1 - age / life * 0.35);
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.fillStyle = sd.r5 > 0.65 ? "#8AFFAA" : "#16E843";
-      ctx.fill();
-    }
-  }
-
-
-  function jetImpactApprox(t0) {
-    var pose = cupPose(t0);
-    var lip = lipWorld(pose), axis = mouthAxis(pose);
-    var flowIn = clamp((t0 - 0.98) / 0.16, 0, 1);
-    if (flowIn <= 0.05) return null;
-    var v0 = lerp(250, 400, clamp((t0 - 1.0) / 0.5, 0, 1)) * lerp(0.4, 1, flowIn);
-    var vx0 = axis.x * v0, vy0 = axis.y * v0 + 60, g = 2450;
-    var tt = 0, x = lip.x, y = lip.y;
-    while (tt < 1.2) {
-      x = lip.x + vx0 * tt;
-      y = lip.y + vy0 * tt + 0.5 * g * tt * tt;
-      if (y > H) break;
-      tt += 0.012;
-    }
-    return { x: x, y: Math.min(y, H) };
-  }
-
-  function drainWaveY(x, t, drainY) {
-    return drainY + Math.sin(x * 0.016 + t * 9) * 20 + Math.cos(x * 0.033 - t * 12) * 9;
-  }
-
-  function drawGreenBody(t, drainY) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(-20, -30);
-    for (var x = -20; x <= W + 20; x += 6) {
-      ctx.lineTo(x, drainWaveY(x, t, drainY));
-    }
-    ctx.lineTo(W + 20, -30);
-    ctx.closePath();
-    ctx.fillStyle = "#16E843";
-    ctx.fill();
-
-    // attached liquid drip tongues hanging directly from the bottom meniscus
-    for (var i = 0; i < 34; i++) {
-      var sd = seeds[i];
-      var dx = ((i + 0.15 + sd.r1 * 0.7) / 34) * W;
-      var dy = drainWaveY(dx, t, drainY) - 4;
-      var hgt = (14 + sd.r4 * 36) * Math.sin(Math.PI * clamp((t - 3.2) / 0.78, 0.05, 1));
-      var wid = 3.5 + sd.r5 * 6.5;
-      ctx.beginPath();
-      ctx.moveTo(dx - wid, dy);
-      ctx.quadraticCurveTo(dx - wid, dy + hgt * 0.7, dx, dy + hgt);
-      ctx.quadraticCurveTo(dx + wid, dy + hgt * 0.7, dx + wid, dy);
-      ctx.closePath();
-      ctx.fillStyle = "#16E843";
-      ctx.fill();
-    }
-
-    // lighter highlight band just above the meniscus
-    ctx.beginPath();
-    ctx.moveTo(-20, -30);
-    for (var x = -20; x <= W + 20; x += 6) {
-      ctx.lineTo(x, drainWaveY(x, t, drainY) - 14);
-    }
-    ctx.lineTo(W + 20, -30);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(110,255,148,0.55)";
-    ctx.fill();
-    ctx.restore();
+  function drawScene(t) {
+    if (t < simTime - 1e-4) { initFluid(); simTime = 0; }
+    advanceTo(t);
+    renderAt(t);
   }
 
   function loop(now) {
     if (finished) return;
-    if (startTs === null) startTs = now;
-    var t = FROZEN_T !== null ? FROZEN_T : (now - startTs) / 1000;
-    drawScene(t);
-    if (FROZEN_T !== null) return;
+    if (startTs === null) { startTs = now; lastNow = now; }
+    var dtReal = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
+    lastNow = now;
+    var t = (now - startTs) / 1000;
+    advanceTo(Math.min(t, 3.2));
+    renderAt(Math.min(t, 3.95));
     if (t < 3.95) {
       rafId = requestAnimationFrame(loop);
     } else {
@@ -2072,18 +2473,42 @@ renderRoute();
   curtain.addEventListener("click", exitSkip);
   window.addEventListener("keydown", exitSkip);
 
+  window.addEventListener("resize", function () {
+    if (!finished && FROZEN_T !== null) { resize(); drawScene(sceneT); }
+  });
+
+  initFluid();
+  simTime = 0;
+
   function begin() {
-    if (finished) return;
+    if (finished || started) return;
+    started = true;
     if (FROZEN_T !== null) { drawScene(FROZEN_T); window.__introReady = true; return; }
     rafId = requestAnimationFrame(loop);
   }
-  if (cup.complete && cup.naturalWidth > 0) begin();
-  else {
-    cup.addEventListener("load", begin, { once: true });
-    setTimeout(begin, 1500);
-  }
+  var imgsReady = 0, totalImgs = 3;
+  function onOneImg() { imgsReady++; if (imgsReady >= totalImgs) begin(); }
+  [cup, ice1El, ice2El].forEach(function (im) {
+    if (!im) { onOneImg(); return; }
+    if (im.complete && im.naturalWidth > 0) onOneImg();
+    else im.addEventListener("load", onOneImg, { once: true });
+  });
+  setTimeout(begin, 1500);
   window.__drawIntroAt = function (t) { drawScene(t); };
 })();
 </script>
+
+
+
+
+
+
+
+
+
+
+
+
+
 </body>
 </html>
