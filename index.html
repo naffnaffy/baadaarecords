@@ -1599,7 +1599,8 @@ function renderRoute() {
 
   if (parts.length === 0) {
     showView("home");
-    mountCoverFlow("home", ALBUMS, {
+    const homeFlowAlbums = [ALBUMS[1], ALBUMS[0], ALBUMS[2]];
+    mountCoverFlow("home", homeFlowAlbums, {
       mode: "albums",
       onOpen: (a) => openAlbumLink(a)
     }, 1, document.getElementById("homeCounter"), null);
