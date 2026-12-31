@@ -631,93 +631,39 @@
     .modal-backdrop { padding: 12px; align-items: flex-start; }
   }
 
-  /* Brand Intro — Baadaa green ellipse + sparkle */
+  /* Brand Intro — Double Cup pour & green liquid flood */
   .intro-curtain {
-    position: fixed; inset: 0; z-index: 10000; background: #fff;
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; will-change: transform;
+    position: fixed; inset: 0; z-index: 10000; background: #ffffff;
+    cursor: pointer; overflow: hidden; will-change: transform;
   }
   .intro-curtain.leaving {
     transform: translateY(-100%);
-    transition: transform .88s cubic-bezier(.76,0,.24,1);
+    transition: transform .7s cubic-bezier(.76,0,.24,1);
   }
-  .intro-stage {
-    display: flex; flex-direction: column; align-items: center;
-    animation: introStageIdle 3s linear both;
+  .intro-cup {
+    position: absolute; left: 0; top: 0; display: block;
+    transform-origin: 50% 50%;
+    filter: drop-shadow(0 22px 26px rgba(0,0,0,0.12));
+    will-change: transform, opacity; pointer-events: none;
   }
-  .intro-mark-wrap {
-    position: relative; width: min(350px, 72vw); aspect-ratio: 1400 / 544;
-  }
-  .intro-ring {
-    position: absolute; left: -7%; top: -14%; width: 114%; height: 128%; overflow: visible; pointer-events: none;
-  }
-  .intro-ellipse {
-    stroke: #16E843; stroke-width: 2.6; fill: none; stroke-linecap: round;
-    stroke-dasharray: 100; stroke-dashoffset: 100;
-    animation: introDrawEllipse .95s cubic-bezier(.65,0,.35,1) .08s forwards;
-  }
-  .intro-logo {
-    position: relative; width: 100%; height: 100%; object-fit: contain; display: block;
-    opacity: 0; transform: scale(.58) rotate(-18deg);
-    animation: introLogoPop .95s cubic-bezier(.18,1.38,.32,1) .32s forwards;
-  }
-  .intro-spark {
-    position: absolute; right: -6%; top: -19%; width: 12%; height: auto; overflow: visible;
-    transform: scale(0) rotate(-60deg); transform-origin: 50% 50%;
-    animation: introSpark .62s cubic-bezier(.2,1.55,.4,1) 1.02s forwards;
-  }
-  .intro-word {
-    margin-top: 28px; font-size: 12px; font-weight: 600; color: #111; padding-left: .42em;
-    letter-spacing: .42em; opacity: 0;
-    animation: introWord .95s cubic-bezier(.2,.8,.2,1) .92s forwards;
-  }
-  .intro-sub {
-    margin-top: 10px; font-size: 10px; font-weight: 400; color: #999; padding-left: .24em;
-    letter-spacing: .24em; opacity: 0;
-    animation: introSub .75s ease 1.24s forwards;
+  .intro-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none;
   }
   .intro-skip {
-    position: absolute; bottom: 28px; left: 0; right: 0; text-align: center;
-    font-size: 10px; color: #c2c2c2; letter-spacing: .1em; opacity: 0;
-    animation: introSub .8s ease 1.45s forwards;
+    position: absolute; bottom: 26px; left: 0; right: 0; text-align: center; z-index: 3;
+    font-size: 10px; color: #c8c8c8; letter-spacing: .1em; pointer-events: none;
+    animation: introSub .8s ease .9s both; transition: opacity .3s ease;
   }
-  @keyframes introDrawEllipse { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-  @keyframes introLogoPop {
-    0% { opacity: 0; transform: scale(.58) rotate(-18deg); }
-    55% { opacity: 1; }
-    100% { opacity: 1; transform: scale(1) rotate(0deg); }
-  }
-  @keyframes introSpark {
-    0% { transform: scale(0) rotate(-60deg); opacity: 0; }
-    100% { transform: scale(1) rotate(0deg); opacity: 1; }
-  }
-  @keyframes introWord {
-    from { opacity: 0; letter-spacing: .72em; transform: translateY(8px); }
-    to { opacity: 1; letter-spacing: .42em; transform: translateY(0); }
-  }
-  @keyframes introSub { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-  @keyframes introStageIdle { from, to { opacity: 1; } }
-
+  .intro-curtain.pouring .intro-skip { opacity: 0 !important; }
+  @keyframes introSub { from { opacity: 0; } to { opacity: 1; } }
 </style>
 </head>
 <body>
 <div class="intro-curtain" id="introCurtain" aria-hidden="true">
-  <div class="intro-stage">
-    <div class="intro-mark-wrap">
-      <svg class="intro-ring" viewBox="0 0 700 272" fill="none" aria-hidden="true">
-        <ellipse class="intro-ellipse" cx="350" cy="138" rx="316" ry="110" transform="rotate(-5 350 136)" pathLength="100"></ellipse>
-      </svg>
-      <img class="intro-logo" src="assets/logo.png" alt="">
-      <svg class="intro-spark" viewBox="0 0 40 40" aria-hidden="true">
-        <path d="M20 2 L24.2 15.8 L38 20 L24.2 24.2 L20 38 L15.8 24.2 L2 20 L15.8 15.8 Z" fill="#16E843"></path>
-      </svg>
-    </div>
-    <div class="intro-word">BAADAA RECORDS</div>
-    <div class="intro-sub">INDEPENDENT MUSIC LABEL</div>
-  </div>
+  <img class="intro-cup" id="introCup" src="assets/intro-cup.png" alt="">
+  <canvas class="intro-canvas" id="introCanvas"></canvas>
   <div class="intro-skip">Click anywhere to skip</div>
 </div>
-
 
 <header class="site-header">
   <a class="brand" href="#/" aria-label="BAADAA Home">
@@ -1686,40 +1632,457 @@ renderRoute();
 
 <script>
 (function () {
-  const curtain = document.getElementById("introCurtain");
-  if (!curtain) return;
-  const stage = curtain.querySelector(".intro-stage");
+  var curtain = document.getElementById("introCurtain");
+  var cup = document.getElementById("introCup");
+  var canvas = document.getElementById("introCanvas");
+  if (!curtain || !cup || !canvas) return;
+  var ctx = canvas.getContext("2d");
   document.body.style.overflow = "hidden";
-  let finished = false, liftTimer, removeTimer;
-  function exitIntro() {
+
+  var LIP_NX = 0.846154, LIP_NY = 0.262937;
+  var W = window.innerWidth, H = window.innerHeight, DPR = Math.min(window.devicePixelRatio || 1, 2);
+  var drops = [], bubbles = [], rafId = null, startTs = null, finished = false;
+  var SKIP_QS = location.search.match(/introT=([\d.]+)/);
+  var FROZEN_T = SKIP_QS ? parseFloat(SKIP_QS[1]) : null;
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resize();
+  window.addEventListener("resize", function () { if (!finished) { resize(); if (FROZEN_T !== null) drawScene(FROZEN_T); } });
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeOutCubic(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
+  function easeInOutCubic(t) { t = clamp(t, 0, 1); return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2; }
+  function easeInCubic(t) { t = clamp(t, 0, 1); return t*t*t; }
+
+  // Timeline:
+  // 0.00-0.62 drop in | 0.62-1.15 tilt to pour | 1.00-2.70 pour stream & pool rises
+  // 2.65-3.20 full green flood hold + wordmark | 3.20-3.95 liquid drains down to reveal homepage
+  function cupPose(t) {
+    var landscape = W / H > 1.05;
+    var size = landscape ? Math.min(W * 0.42, H * 0.50) : Math.min(W * 0.90, H * 0.60);
+    var targetX = W * (landscape ? 0.43 : 0.45);
+    var targetY = H * (landscape ? 0.39 : 0.39);
+    var cx = targetX, cy = targetY, rot = 0, sc = 1, op = 1;
+
+    if (t < 0.62) {
+      var p = easeOutCubic(t / 0.62);
+      cy = lerp(targetY - H * 0.26, targetY, p) + Math.sin(clamp(t / 0.62, 0, 1) * Math.PI) * -10;
+      rot = lerp(-16, 0, p);
+      sc = lerp(1.08, 1, p);
+      op = clamp(t / 0.14, 0, 1);
+    } else if (t < 0.82) {
+      var w = easeInOutCubic((t - 0.62) / 0.20);
+      rot = lerp(0, -11, w);
+      cx = targetX - w * W * 0.015;
+    } else if (t < 1.18) {
+      var k = easeInOutCubic((t - 0.82) / 0.36);
+      rot = lerp(-11, 126, k);
+      cx = lerp(targetX - W * 0.015, W * (landscape ? 0.41 : 0.44), k);
+      cy = lerp(targetY, H * (landscape ? 0.31 : 0.32), k);
+    } else {
+      var m = clamp((t - 1.18) / 1.55, 0, 1);
+      rot = lerp(126, 140, easeOutCubic(m));
+      cx = W * (landscape ? 0.41 : 0.44);
+      cy = H * (landscape ? 0.31 : 0.32) + m * H * 0.012;
+    }
+    var s = size * sc;
+    return { cx: cx, cy: cy, size: s, rot: rot, op: op };
+  }
+
+  function lipWorld(pose) {
+    var dx = (LIP_NX - 0.5) * pose.size, dy = (LIP_NY - 0.5) * pose.size;
+    var r = pose.rot * Math.PI / 180;
+    return { x: pose.cx + dx * Math.cos(r) - dy * Math.sin(r), y: pose.cy + dx * Math.sin(r) + dy * Math.cos(r), angle: r };
+  }
+
+  function mouthAxis(pose) {
+    // local up-axis of cup in original image: (sin28, -cos28)
+    var lx = Math.sin(28 * Math.PI / 180), ly = -Math.cos(28 * Math.PI / 180);
+    var r = pose.rot * Math.PI / 180;
+    var x = lx * Math.cos(r) - ly * Math.sin(r);
+    var y = lx * Math.sin(r) + ly * Math.cos(r);
+    var len = Math.hypot(x, y) || 1;
+    return { x: x / len, y: y / len };
+  }
+
+  function poolLevel(t) {
+    // liquid height from bottom in px
+    if (t < 1.06) return -40;
+    if (t < 2.65) {
+      var p = (t - 1.06) / (2.65 - 1.06);
+      // slow start then surging flood
+      var p2 = clamp((p - 0.12) / 0.88, 0, 1); var eased = 0.12 * easeOutCubic(clamp(p / 0.3, 0, 1)) + 0.88 * p2 * p2;
+      return lerp(0, H + 120, clamp(eased, 0, 1));
+    }
+    return H + 120;
+  }
+
+  function waveSurfaceY(x, t, baseY, slosh) {
+    var normX = x / Math.max(W, 1) - 0.5;
+    var s1 = Math.sin(x * 0.012 + t * 7.2) * 13 + Math.sin(x * 0.027 - t * 11.5) * 6;
+    return baseY + normX * slosh * H * 0.16 + s1 * (t > 3.0 ? 0.45 : 1);
+  }
+
+  // Pre-seeded deterministic droplets & splash bursts
+  var seeds = [];
+  (function () {
+    var s = 1234567;
+    function rnd() { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }
+    for (var i = 0; i < 160; i++) {
+      seeds.push({ r1: rnd(), r2: rnd(), r3: rnd(), r4: rnd(), r5: rnd() });
+    }
+  })();
+
+  function drawScene(t) {
+    ctx.clearRect(0, 0, W, H);
+    var pose = cupPose(t);
+    cup.style.opacity = pose.op;
+    cup.style.width = pose.size + "px";
+    cup.style.height = pose.size + "px";
+    cup.style.transform = "translate(" + (pose.cx - pose.size / 2) + "px," + (pose.cy - pose.size / 2) + "px) rotate(" + pose.rot + "deg)";
+    curtain.classList.toggle("pouring", t >= 0.95);
+
+    var baseY = H - poolLevel(t); // y coordinate of pool surface
+    var slosh = t < 3.0 ? Math.exp(-Math.max(0, t - 1.1) * 1.8) * Math.sin((t - 1.1) * 5.2) * 0.65 : 0.04 * Math.sin(t * 3);
+    var lip = lipWorld(pose);
+    var axis = mouthAxis(pose);
+
+    var inExit = t >= 3.2;
+    if (inExit) {
+      cup.style.opacity = "0";
+      var p = easeInOutCubic((t - 3.2) / 0.75);
+      var drainY = lerp(-160, H + 200, p);
+      curtain.style.background = "transparent";
+      if (drainY < H + 200) {
+        drawGreenBody(t, drainY);
+      }
+      return;
+    }
+
+    // Draw pool body (from wavy surface down to bottom) BEFORE stream? Stream falls INTO pool -> draw pool first, then stream & splashes above pool so they blend in.
+    if (baseY < H + 80) {
+      drawPool(t, baseY, slosh);
+    }
+
+    // Pour stream active while mouth above pool & flow window
+    var flowIn = clamp((t - 0.98) / 0.16, 0, 1);
+    var flowOut = 1 - clamp((t - 2.45) / 0.25, 0, 1);
+    var flow = flowIn * flowOut;
+    var surfaceAtLip = waveSurfaceY(lip.x, t, baseY, slosh);
+    if (flow > 0.01 && lip.y < surfaceAtLip - 6) {
+      drawJet(lip, axis, baseY, slosh, flow, t);
+    }
+
+    // Deterministic ballistic droplets & splashes around impact zone
+    drawParticles(t, lip, axis, flow, baseY, slosh);
+
+    // Full flood hold overlay wordmark
+    if (t >= 2.62) {
+      var wop = clamp((t - 2.64) / 0.22, 0, 1) * (1 - clamp((t - 3.12) / 0.1, 0, 1));
+      if (wop > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = wop;
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        var fs = Math.max(13, Math.min(W * 0.034, 22));
+        ctx.font = "600 " + fs + "px \"Helvetica Neue\", Helvetica, Arial, sans-serif";
+        ctx.letterSpacing = (fs * 0.38) + "px";
+        ctx.fillText("BAADAA RECORDS", W / 2 + fs * 0.19, H / 2 - fs * 0.6);
+        ctx.font = "400 " + (fs * 0.58) + "px \"Helvetica Neue\", Helvetica, Arial, sans-serif";
+        ctx.letterSpacing = (fs * 0.22) + "px";
+        ctx.globalAlpha = wop * 0.85;
+        ctx.fillText("INDEPENDENT MUSIC LABEL", W / 2 + fs * 0.11, H / 2 + fs * 1.35);
+        ctx.restore();
+      }
+    }
+  }
+
+  function traceWavePath(yBase, slosh, t, dir, extraOffset) {
+    // builds path along surface from x=0..W (step 8px)
+    var pts = [];
+    for (var x = -16; x <= W + 16; x += 8) {
+      pts.push([x, waveSurfaceY(x, t, yBase, slosh) + (extraOffset || 0)]);
+    }
+    return pts;
+  }
+
+  function drawPool(t, baseY, slosh) {
+    ctx.save();
+    var pts = traceWavePath(baseY, slosh, t, 1, 0);
+    // main liquid body
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], H + 80);
+    for (var i = 0; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.lineTo(pts[pts.length - 1][0], H + 80);
+    ctx.closePath();
+    var g = ctx.createLinearGradient(0, baseY, 0, H);
+    g.addColorStop(0, "#1CF04B");
+    g.addColorStop(0.35, "#16E843");
+    g.addColorStop(1, "#0FD23A");
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // bright meniscus highlight band along top surface
+    var pts2 = traceWavePath(baseY, slosh, t, 1, 15);
+    ctx.beginPath();
+    for (var i = 0; i < pts.length; i++) {
+      if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]); else ctx.lineTo(pts[i][0], pts[i][1]);
+    }
+    for (var j = pts2.length - 1; j >= 0; j--) ctx.lineTo(pts2[j][0], pts2[j][1]);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(155, 255, 180, 0.55)";
+    ctx.fill();
+
+    // subtle secondary inner wave band
+    var pts3 = traceWavePath(baseY, slosh * 0.6, t + 0.35, 1, 52);
+    ctx.beginPath();
+    for (var i = 0; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1] + 22);
+    for (var j = pts3.length - 1; j >= 0; j--) ctx.lineTo(pts3[j][0], pts3[j][1]);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(10, 175, 45, 0.18)";
+    ctx.fill();
+
+    // rising bubbles inside pool
+    for (var b = 0; b < 26; b++) {
+      var sd = seeds[b];
+      var bx = ((sd.r1 + t * (0.03 + sd.r2 * 0.05)) % 1) * W;
+      var depth = ((sd.r3 - t * (0.45 + sd.r4 * 0.5)) % 1 + 1) % 1;
+      var by = waveSurfaceY(bx, t, baseY, slosh) + 24 + depth * (H - baseY + 120);
+      var br = 2.5 + sd.r5 * 7;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.20)";
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawJet(lip, axis, baseY, slosh, flow, t) {
+    // parabolic jet trajectory starting slightly over lip
+    var v0 = lerp(250, 400, clamp((t - 1.0) / 0.5, 0, 1)) * lerp(0.4, 1, flow);
+    var vx0 = axis.x * v0, vy0 = axis.y * v0 + 60;
+    var g = 2450;
+    var sx0 = lip.x - axis.x * 20, sy0 = lip.y - axis.y * 20;
+    var pts = [], step = 0.008, tt = 0;
+    var hitX = sx0, hitY = baseY;
+    while (tt < 1.6) {
+      var x = sx0 + vx0 * tt + Math.sin(tt * 16 - t * 22) * 4.2 * tt;
+      var y = sy0 + vy0 * tt + 0.5 * g * tt * tt;
+      var sy = waveSurfaceY(x, t, baseY, slosh);
+      if (y >= sy) { pts.push([x, sy]); hitX = x; hitY = sy; break; }
+      pts.push([x, y]);
+      hitX = x; hitY = y;
+      tt += step;
+    }
+    if (pts.length < 2) return;
+
+    var maxW = lerp(12, 46, flow) * (Math.min(W, H) / 430 * 0.55 + 0.45);
+    function ribbon(widthScale, offsetFrac, color) {
+      var left = [], right = [];
+      for (var i = 0; i < pts.length; i++) {
+        var p = i / (pts.length - 1);
+        var q0 = pts[Math.max(0, i - 1)], q1 = pts[Math.min(pts.length - 1, i + 1)];
+        var dx = q1[0] - q0[0], dy = q1[1] - q0[1], len = Math.hypot(dx, dy) || 1;
+        var nx = -dy / len, ny = dx / len;
+        // stream narrows slightly as it accelerates downward
+        var w = (maxW * widthScale * (1.14 - 0.34 * p) * (1 + 0.12 * Math.sin(t * 30 - p * 15))) / 2;
+        var off = offsetFrac * maxW;
+        left.push([pts[i][0] + nx * (off + w), pts[i][1] + ny * (off + w)]);
+        right.push([pts[i][0] + nx * (off - w), pts[i][1] + ny * (off - w)]);
+      }
+      ctx.beginPath();
+      ctx.moveTo(left[0][0], left[0][1]);
+      for (var i = 1; i < left.length; i++) ctx.lineTo(left[i][0], left[i][1]);
+      for (var j = right.length - 1; j >= 0; j--) ctx.lineTo(right[j][0], right[j][1]);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      // rounded start & end caps so jet merges seamlessly with cup liquid and pool
+      var startP = pts[0], end = pts[pts.length - 1];
+      if (widthScale === 1.0) { ctx.beginPath(); ctx.arc(startP[0], startP[1], maxW * widthScale * 0.55, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); }
+      ctx.beginPath(); ctx.arc(end[0], end[1], maxW * widthScale * 0.38, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+    }
+    ribbon(1.0, 0, "#16E843");
+    ribbon(0.32, -0.24, "rgba(175, 255, 196, 0.72)");
+    ribbon(0.22, 0.30, "rgba(6, 170, 45, 0.30)");
+
+    // impact foam mound & crown splash where jet meets pool
+    var wob = 1 + 0.15 * Math.sin(t * 38);
+    var mw = maxW * 1.25 * wob;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(hitX, hitY + 4, mw, mw * 0.34, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#5EFF85";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(hitX, hitY + 3, mw * 0.62, mw * 0.2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(225,255,232,0.85)";
+    ctx.fill();
+    ctx.restore();
+    return { x: hitX, y: hitY };
+  }
+
+  function drawParticles(t, lip, axis, flow, baseY, slosh) {
+    if (t < 1.02) return;
+    // Ballistic spray droplets from impact zone using seeded emission slots (0.06s spacing)
+    var slotDur = 0.055;
+    for (var i = 0; i < seeds.length; i++) {
+      var born = 1.04 + i * slotDur;
+      if (born > t || t > 3.15) continue;
+      var age = t - born;
+      var sd = seeds[i];
+      if (flow < 0.3 && born > 2.3) continue;
+      var life = 0.45 + sd.r3 * 0.45;
+      if (age > life) continue;
+      // impact point approximation at emission time using current lip trajectory history approx
+      // use deterministic analytic impact location by evaluating stream at `born`
+      var ip = jetImpactApprox(born);
+      if (!ip) continue;
+      var dir = sd.r1 < 0.5 ? -1 : 1;
+      var vx = dir * (70 + sd.r2 * 330) + 30;
+      var vy = -(210 + sd.r4 * 430);
+      var px = ip.x + (sd.r5 - 0.5) * 30 + vx * age;
+      var py = ip.y - 6 + vy * age + 0.5 * 2200 * age * age;
+      if (py > waveSurfaceY(px, t, baseY, slosh) + 12) continue;
+      var r = (2.2 + sd.r3 * 5.2) * (1 - age / life * 0.35);
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fillStyle = sd.r5 > 0.65 ? "#8AFFAA" : "#16E843";
+      ctx.fill();
+    }
+  }
+
+
+  function jetImpactApprox(t0) {
+    var pose = cupPose(t0);
+    var lip = lipWorld(pose), axis = mouthAxis(pose);
+    var flowIn = clamp((t0 - 0.98) / 0.16, 0, 1);
+    if (flowIn <= 0.05) return null;
+    var v0 = lerp(250, 400, clamp((t0 - 1.0) / 0.5, 0, 1)) * lerp(0.4, 1, flowIn);
+    var vx0 = axis.x * v0, vy0 = axis.y * v0 + 60, g = 2450;
+    var tt = 0, x = lip.x, y = lip.y;
+    while (tt < 1.2) {
+      x = lip.x + vx0 * tt;
+      y = lip.y + vy0 * tt + 0.5 * g * tt * tt;
+      if (y > H) break;
+      tt += 0.012;
+    }
+    return { x: x, y: Math.min(y, H) };
+  }
+
+  function drainWaveY(x, t, drainY) {
+    return drainY + Math.sin(x * 0.016 + t * 9) * 20 + Math.cos(x * 0.033 - t * 12) * 9;
+  }
+
+  function drawGreenBody(t, drainY) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-20, -30);
+    for (var x = -20; x <= W + 20; x += 6) {
+      ctx.lineTo(x, drainWaveY(x, t, drainY));
+    }
+    ctx.lineTo(W + 20, -30);
+    ctx.closePath();
+    ctx.fillStyle = "#16E843";
+    ctx.fill();
+
+    // attached liquid drip tongues hanging directly from the bottom meniscus
+    for (var i = 0; i < 34; i++) {
+      var sd = seeds[i];
+      var dx = ((i + 0.15 + sd.r1 * 0.7) / 34) * W;
+      var dy = drainWaveY(dx, t, drainY) - 4;
+      var hgt = (14 + sd.r4 * 36) * Math.sin(Math.PI * clamp((t - 3.2) / 0.78, 0.05, 1));
+      var wid = 3.5 + sd.r5 * 6.5;
+      ctx.beginPath();
+      ctx.moveTo(dx - wid, dy);
+      ctx.quadraticCurveTo(dx - wid, dy + hgt * 0.7, dx, dy + hgt);
+      ctx.quadraticCurveTo(dx + wid, dy + hgt * 0.7, dx + wid, dy);
+      ctx.closePath();
+      ctx.fillStyle = "#16E843";
+      ctx.fill();
+    }
+
+    // lighter highlight band just above the meniscus
+    ctx.beginPath();
+    ctx.moveTo(-20, -30);
+    for (var x = -20; x <= W + 20; x += 6) {
+      ctx.lineTo(x, drainWaveY(x, t, drainY) - 14);
+    }
+    ctx.lineTo(W + 20, -30);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(110,255,148,0.55)";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function loop(now) {
+    if (finished) return;
+    if (startTs === null) startTs = now;
+    var t = FROZEN_T !== null ? FROZEN_T : (now - startTs) / 1000;
+    drawScene(t);
+    if (FROZEN_T !== null) return;
+    if (t < 3.95) {
+      rafId = requestAnimationFrame(loop);
+    } else {
+      finishClean();
+    }
+  }
+
+  var spreadTriggered = false;
+  function triggerHomeSpread() {
+    if (spreadTriggered) return;
+    spreadTriggered = true;
+    try {
+      if (typeof activeFlow !== "undefined" && activeFlow && !activeFlow.destroyed) {
+        activeFlow.spread = 0.12;
+        activeFlow.spreadStart = performance.now();
+        if (!activeFlow.raf) activeFlow.raf = requestAnimationFrame(activeFlow.loop);
+      }
+    } catch (e) {}
+  }
+
+  function finishClean() {
     if (finished) return;
     finished = true;
-    clearTimeout(liftTimer);
-    clearTimeout(removeTimer);
-    if (stage) {
-      stage.style.animation = "none";
-      stage.style.transition = "opacity .38s ease, transform .38s ease";
-      stage.style.opacity = "0";
-      stage.style.transform = "translateY(-26px) scale(.94)";
-    }
+    if (rafId) cancelAnimationFrame(rafId);
+    triggerHomeSpread();
+    if (curtain.parentNode) curtain.parentNode.removeChild(curtain);
+    document.body.style.overflow = "";
+  }
+
+  function exitSkip() {
+    if (finished) return;
+    finished = true;
+    if (rafId) cancelAnimationFrame(rafId);
+    curtain.style.background = "#ffffff";
     curtain.classList.add("leaving");
+    setTimeout(triggerHomeSpread, 120);
     setTimeout(function () {
-      try {
-        if (typeof activeFlow !== "undefined" && activeFlow && !activeFlow.destroyed) {
-          activeFlow.spread = 0.12;
-          activeFlow.spreadStart = performance.now();
-          if (!activeFlow.raf) activeFlow.raf = requestAnimationFrame(activeFlow.loop);
-        }
-      } catch (e) {}
-    }, 170);
-    removeTimer = setTimeout(function () {
       if (curtain.parentNode) curtain.parentNode.removeChild(curtain);
       document.body.style.overflow = "";
-    }, 920);
+    }, 740);
   }
-  liftTimer = setTimeout(exitIntro, 2250);
-  curtain.addEventListener("click", exitIntro);
-  window.addEventListener("keydown", function () { exitIntro(); });
+  curtain.addEventListener("click", exitSkip);
+  window.addEventListener("keydown", exitSkip);
+
+  function begin() {
+    if (finished) return;
+    if (FROZEN_T !== null) { drawScene(FROZEN_T); window.__introReady = true; return; }
+    rafId = requestAnimationFrame(loop);
+  }
+  if (cup.complete && cup.naturalWidth > 0) begin();
+  else {
+    cup.addEventListener("load", begin, { once: true });
+    setTimeout(begin, 1500);
+  }
+  window.__drawIntroAt = function (t) { drawScene(t); };
 })();
 </script>
 </body>
