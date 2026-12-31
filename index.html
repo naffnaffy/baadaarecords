@@ -134,18 +134,26 @@
   .page-kicker { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--grey); margin-bottom: 28px; }
 
   /* Objects */
-  .obj-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 52px 26px; }
-  .obj-card { cursor: pointer; text-align: left; display: block; width: 100%; }
+  .obj-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 48px 24px; align-items: start; }
+  .obj-card { cursor: pointer; text-align: left; display: block; width: 100%; min-width: 0; padding: 0; }
   .obj-visual {
     width: 100%; aspect-ratio: 1/1; background: #fafafa; display: flex; align-items: center; justify-content: center;
-    position: relative; overflow: hidden; padding: 12%; min-width: 0;
+    position: relative; overflow: hidden; padding: 11%; min-width: 0;
   }
   .obj-visual.has-cd-photo { padding: 0; }
   .cd-photo { width: 100%; height: 100%; aspect-ratio: 1/1; object-fit: cover; display: block; min-width: 0; }
   .obj-visual-inner { width: 100%; height: 100%; transition: transform .45s cubic-bezier(.2,.8,.2,1); display:flex; align-items:center; justify-content:center; position:relative; }
-  .obj-card:hover .obj-visual-inner { transform: scale(1.045); }
-  .obj-name { font-size: 13.5px; font-weight: 500; margin-top: 14px; }
-  .obj-meta { font-size: 11.5px; color: #888; margin-top: 4px; display: flex; justify-content: space-between; gap: 8px; }
+  .obj-card:hover .obj-visual-inner { transform: scale(1.035); }
+  .obj-name {
+    font-size: 13px; font-weight: 500; line-height: 1.35; margin-top: 12px;
+    min-height: 2.7em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .obj-meta {
+    font-size: 11px; line-height: 1.4; color: #888; margin-top: 5px;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap;
+  }
+  .obj-meta .meta-text { overflow: hidden; text-overflow: ellipsis; }
+  .obj-meta .price { color: #111; font-weight: 500; flex-shrink: 0; }
   .soldout { color: #bbb; }
 
   /* CSS mockups */
@@ -597,7 +605,7 @@
   }
 
   @media (max-width: 900px) {
-    .obj-grid { grid-template-columns: repeat(3, 1fr); }
+    .obj-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 16px; }
   }
   @media (max-width: 640px) {
     .site-header { padding: 20px 20px 8px 20px; flex-wrap: wrap; gap: 14px; }
@@ -609,7 +617,9 @@
     .home-foot .hint { display: none; }
     .cf-caption { min-height: 112px; }
     .cf-title { font-size: 17px; }
-    .obj-grid { grid-template-columns: repeat(2, 1fr); gap: 34px 14px; }
+    .obj-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 12px; }
+    .obj-name { font-size: 12.5px; }
+    .obj-meta { font-size: 10.5px; gap: 6px; }
     .page-wrap { padding: 26px 20px 60px; }
     .bio-wrap { padding: 34px 20px 70px; }
     .bio-lead { font-size: 20px; }
@@ -1432,7 +1442,7 @@ function renderObjects() {
     <button class="obj-card" data-obj="${o.id}">
       <div class="obj-visual${o.type === "cd" ? " has-cd-photo" : ""}"><div class="obj-visual-inner">${objectVisualHTML(o)}</div></div>
       <div class="obj-name">${o.name}</div>
-      <div class="obj-meta"><span>${o.meta}</span><span class="${o.status === "Sold out" ? "soldout" : ""}">${o.status === "Sold out" ? "Sold out" : o.price}</span></div>
+      <div class="obj-meta"><span class="meta-text">${o.meta}</span><span class="price ${o.status === "Sold out" ? "soldout" : ""}">${o.status === "Sold out" ? "Sold out" : o.price}</span></div>
     </button>
   `).join("");
   grid.querySelectorAll("[data-obj]").forEach(btn => {
